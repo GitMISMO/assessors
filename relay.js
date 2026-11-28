@@ -95,6 +95,10 @@
     e.closed = status === 401 || status === 403;
     e.missing = status === 404 || code === 'NOT_FOUND';
     e.conflict = status === 409 || code === 'CONFLICT';
+    /* 403 VIEW_ONLY: the relay refused a save because this account (or this View As session) may only look.
+       viewAs is set when it is the site's own View As (CN-093), so the page can say why. */
+    e.viewOnly = code === 'VIEW_ONLY' || code === 'VIEW_AS_READ_ONLY';
+    e.viewAs = !!(body && body.viewAs) || code === 'VIEW_AS_READ_ONLY';
     return e;
   }
 
@@ -198,7 +202,23 @@
   /* POST /{project}/commit { message, parentSha, files:[{path, content, encoding}] }
      -> { commit, savedBy }.  One to fifty files, one commit, all or nothing:
      a single disallowed path rejects the whole thing before anything is written. */
+  /* ---- the save lock (CN-093, Nov 28, 2026) -------------------------------
+     The portal's own View As (?viewas=<firm>) shows a firm's screen to a MISMO administrator, whose sign-in
+     can save. So while it is on, this module refuses every save itself, before a single request is sent
+     (not even the head probe below): every write in the page comes through commit(), so nothing can reach
+     past it. Once locked it stays locked until the page is left; there is no unlock. The site's own View As
+     (the sign-in chip's) needs no lock: its token is read-only at the relay (403 VIEW_ONLY). */
+  var LOCK = null;
+  function lock(why) { if (!LOCK) LOCK = why || 'Nothing saves here.'; }
+  function locked() { return !!LOCK; }
+  function refused() {
+    var m = typeof LOCK === 'function' ? LOCK() : LOCK;
+    var e = new Error(m || 'Nothing saves here.'); e.readOnly = true; e.viewOnly = true;
+    return Promise.reject(e);
+  }
+
   function commit(project, files, message) {
+    if (LOCK) return refused();
     if (!files || !files.length) return Promise.reject(fail(400, { error: 'BAD_CONTENT' }));
     if (files.length > 50) return Promise.reject(fail(400, { error: 'TOO_MANY_FILES' }));
     return head(project).then(function (parent) {
@@ -235,6 +255,7 @@
      function is handed a fresh copy every time, so a merge is never guessed at. */
   function update(project, path, change, message, fallback, tries) {
     tries = tries == null ? 3 : tries;
+    if (LOCK) return refused();
     return readOr(project, path, fallback).then(function (cur) {
       var next = change(cur.data);
       return commit(project, [jsonFile(path, next)], message);
@@ -415,7 +436,7 @@
     boot: boot, whoami: whoami, loginAny: loginAny,
     login: login, signOut: signOut, signedIn: signedIn, session: session,
     read: read, readOr: readOr, readRaw: readRaw,
-    commit: commit, update: update,
+    commit: commit, update: update, lock: lock, locked: locked,
     jsonFile: jsonFile, binaryFile: binaryFile,
     limits: { filesPerCommit: 50, bodyBytes: 1000000 },
     store: { put: sput, get: sget, drop: sdrop, prefix: NS }

@@ -3,8 +3,10 @@
    for. The firm's engagements are the MADE-UP fixture in tests/fixtures/engagements.json; every other read
    answers "not found" and every save is refused, so nothing here touches the real records or saves anything.
 
-   Three people are tried: an assessor (one firm key), a MISMO administrator viewing as a firm (View As), and a
-   MISMO administrator on their own screen (View As chooser, Help, System Health).
+   Four people are tried: an assessor (one firm key), a MISMO administrator viewing as a firm (View As), a
+   MISMO administrator on their own screen (View As chooser, Help, System Health), and an assessor seen through the
+   site's own View As (the sign-in chip's; CN-093). In both View As the Save on Your Schedule is pressed: the
+   portal's own View As must send no save at all, and the site's must show the relay's 403 VIEW_ONLY in plain words.
    At 1400px light and 390px dark: every menu item, every engagement and every tab in its panel.
 
    Run: node tests/click-through.js   (needs playwright and its Chromium) */
@@ -17,9 +19,12 @@ const FIXTURE = fs.readFileSync(path.join(__dirname, "fixtures", "engagements.js
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml" };
 const PEOPLE = {
   assessor: { access: { "as-falcon": "write" }, name: "Test Assessor", email: "test@example.com" },
-  admin: { access: { "as-falcon": "admin", "as-actualize": "admin", "as-vianteye": "admin" }, name: "Test Administrator", email: "test@mismo.org" },
+  admin: { platformAdmin: true, access: { "as-falcon": "admin", "as-actualize": "admin", "as-vianteye": "admin" }, name: "Test Administrator", email: "test@mismo.org" },
   /* a MISMO administrator on their own screen (View As chooser, Help, System Health), 22 Nov 2026 */
-  home: { platformAdmin: true, access: { "as-falcon": "admin", "as-actualize": "admin", "as-vianteye": "admin" }, name: "Test Administrator", email: "test@mismo.org" }
+  home: { platformAdmin: true, access: { "as-falcon": "admin", "as-actualize": "admin", "as-vianteye": "admin" }, name: "Test Administrator", email: "test@mismo.org" },
+  /* the site's own View As (CN-093, Nov 28, 2026): an administrator viewing an assessor from the sign-in chip. The
+     session is in the shared sign-in's place (localStorage), as session.js leaves it; the relay answers VIEW_ONLY. */
+  siteview: { shared: true, viewAs: { by: "test@mismo.org" }, access: { "as-falcon": "staff" }, name: "Test Assessor", email: "test@example.com" }
 };
 
 /* The shared Back-button helper (resources.mismo.org/assets/back.js, owned by Forms and shared pages) is tested as it
@@ -40,7 +45,10 @@ async function backJs() {
   for (const who of Object.keys(PEOPLE)) for (const [width, scheme] of [[1400, "light"], [390, "dark"]]) {
     const ctx = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme });
     const sess = Object.assign({ token: "t", expiresAt: new Date(Date.now() + 36e5).toISOString() }, PEOPLE[who]);
-    await ctx.addInitScript(s => { try { sessionStorage.setItem("resources:service-orders:session", s); } catch (e) {} }, JSON.stringify(sess));
+    const shared = !!sess.shared; delete sess.shared;
+    if (shared) await ctx.addInitScript(s => { try { if (!localStorage.getItem("resources:session")) localStorage.setItem("resources:session", s); } catch (e) {} }, JSON.stringify(sess));
+    else await ctx.addInitScript(s => { try { sessionStorage.setItem("resources:service-orders:session", s); } catch (e) {} }, JSON.stringify(sess));
+    let sent = 0;
     const page = await ctx.newPage();
     const errs = [];
     page.on("pageerror", e => errs.push("script error: " + e.message));
@@ -57,7 +65,7 @@ async function backJs() {
         return route.fulfill({ status: 404, body: "" });
       }
       if (/lambda-url\.[\w-]+\.on\.aws$/.test(u.hostname)) {
-        if (route.request().method() !== "GET") { writes++; return route.fulfill({ status: 403, contentType: "application/json", body: '{"error":"VIEW_ONLY"}' }); }
+        if (route.request().method() !== "GET") { writes++; sent++; return route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify(sess.viewAs ? { error: "VIEW_ONLY", viewAs: true } : { error: "VIEW_ONLY" }) }); }
         if (/^\/as-\w+\/file\/engagements\/\w+\.json$/.test(u.pathname) && !/-inbox\.json$/.test(u.pathname))
           return route.fulfill({ contentType: "application/json", body: JSON.stringify({ sha: "x", size: FIXTURE.length, content: FIXTURE.toString("base64") }) });
         return route.fulfill({ status: 404, contentType: "application/json", body: '{"error":"NOT_FOUND"}' });
@@ -125,6 +133,36 @@ async function backJs() {
         await back(); st = await state(); if (st.tab !== start) problem("after closing the panel with its X, Back should go straight to the page before: " + JSON.stringify(st));
       }
       mark("Back button");
+    }
+    /* View As saves nothing (CN-093, Nov 28, 2026). The portal's own View As of a firm: pressing Save on Your Schedule,
+       and a save asked of relay.js directly, are refused before any request leaves the page. The site's own View As:
+       the save goes to the relay, which refuses it (403 VIEW_ONLY), and the page says so in plain words. */
+    if (who === "admin" || who === "siteview") {
+      const problem = msg => { failures++; console.log("PROBLEM  " + tag + " @ View As save: " + msg); };
+      const banner = await page.evaluate(() => (document.querySelector(".vabar") || {}).innerText || "");
+      if (!/Viewing As/i.test(banner)) problem("no View As bar on screen");
+      await page.evaluate(() => { const b = document.querySelector('.hq nav button[data-hq="sched"]'); if (b) b.click(); });
+      await page.waitForTimeout(400);
+      const before = sent;
+      const pressed = await page.evaluate(() => {
+        document.querySelectorAll("[data-avfrom]").forEach(x => { x.value = "09:00"; });
+        document.querySelectorAll("[data-avto]").forEach(x => { x.value = "10:00"; });
+        const b = document.querySelector("[data-avsave]"); if (b) b.click(); return !!b; });
+      if (!pressed) problem("no Save button on Your Schedule to try");
+      await page.waitForTimeout(800);
+      const said = await page.evaluate(() => (document.getElementById("av-say") || {}).textContent || "");
+      if (who === "admin") {
+        const direct = await page.evaluate(() => window.MISMO_RELAY.commit("as-falcon", [{ path: "notify/x.json", content: "{}" }], "test")
+          .then(() => "saved", e => (e && e.readOnly ? "refused: " : "failed: ") + (e && e.message)));
+        await page.waitForTimeout(300);
+        if (sent !== before) problem((sent - before) + " save request(s) reached the relay; none should be sent");
+        if (!/^refused: /.test(direct)) problem("relay.js did not refuse a direct save: " + direct);
+        if (pressed && !/Nothing saves/.test(said)) problem("the page did not say nothing saves: " + JSON.stringify(said));
+      } else {
+        if (pressed && sent === before) problem("the save never reached the relay, so the relay's refusal was not tried");
+        if (pressed && !/read-only, so nothing was saved/.test(said)) problem("VIEW_ONLY not shown in plain words: " + JSON.stringify(said));
+      }
+      mark("View As save");
     }
     if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)) { failures++; console.log("PROBLEM  " + tag + ": the page is wider than the screen"); }
     await ctx.close();

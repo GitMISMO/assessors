@@ -693,13 +693,11 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
 (function () {
   "use strict";
 
-  /* In View As every save is refused here, at the relay boundary, so the whole screen is read-only by
-     construction - the same guard Service Orders and Agreements uses. */
-  var R0 = window.MISMO_RELAY, R = {};
-  Object.keys(R0).forEach(function (k) { R[k] = R0[k]; });
-  function refuse() { var e = new Error("Nothing saves while you are viewing as " + ((book && book.firm) || "a firm") + "."); e.readOnly = true; return Promise.reject(e); }
-  R.update = function () { return VIEWAS ? refuse() : R0.update.apply(R0, arguments); };
-  R.commit = function () { return VIEWAS ? refuse() : R0.commit.apply(R0, arguments); };
+  /* In View As nothing saves (CN-093, Nov 28, 2026). The site's own View As (started from the sign-in chip on
+     any MISMO page) signs in as the person being viewed with a read-only token: the relay refuses every save
+     (403 VIEW_ONLY). The portal's own View As of a firm (?viewas=) uses the administrator's sign-in, so relay.js
+     is locked in start() and refuses every save itself, before any request is sent. */
+  var R = window.MISMO_RELAY;
 
   /* The three firms with a portal. A person sees a firm only if their account
      holds that firm's key - the list here just says which keys mean "assessor".
@@ -862,7 +860,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
      View - MISMO's VP, say, watching all three firms - sees everything and records nothing: a
      step recorded here is real, it moves the certification and sends the next email. */
   function canEditFirm() {
-    if (VIEWAS) return true;   /* drawn as the firm's own assessors see it; the saves are refused above */
+    if (VIEWAS) return true;   /* drawn as the firm's own assessors see it; relay.js is locked, so nothing saves (start) */
     var s = R.session() || {};
     if (s.platformAdmin) return true;
     var r = (s.access || {})[current && current.key];
@@ -1722,6 +1720,9 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
   function saveSays(err, what) {
     var m = err && err.message ? String(err.message) : "";
     if (err && err.readOnly) return m;
+    /* 403 VIEW_ONLY from the relay (CN-093), as the other MISMO pages say it: nothing was saved. */
+    if (err && err.viewOnly) return err.viewAs || SITEVA ? "Viewing as someone else is read-only, so nothing was saved." :
+      "View only: this account can see everything here but not save, so nothing was saved.";
     if (err && err.closed) return "Your sign-in has run out or does not allow this. Sign in again, then try once more.";
     if (!m || /^[\w.-]+$/.test(m) || /^relay \d+$/.test(m)) return (what || "That") + " did not save. Try again in a minute; if it keeps happening, email certifications@mismo.org." + (m ? " (" + m + ")" : "");
     return m;
@@ -1768,7 +1769,10 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
   function uploadFiles(row, files) {
     var e = byRow(row);
     if (!e || !files || !files.length) return;
-    if (VIEWAS) { upSay(row, "bad", "Nothing saves while you are viewing as " + (book.firm || "a firm") + "."); return; }
+    if (VIEWAS || R.locked()) { upSay(row, "bad", "Nothing saves while you are viewing as " + (book.firm || "a firm") + "."); return; }
+    /* the site's own View As: the files would reach SharePoint through the flow before the relay could refuse the
+       list, so they are refused here (CN-093) */
+    if (SITEVA) { upSay(row, "bad", "Viewing as someone else is read-only, so nothing was uploaded."); return; }
     if (!canEditFirm()) return;
     if (!UPLOAD_URL) { upSay(row, "bad", "Uploading is being switched on by MISMO. Until then, email the files to certifications@mismo.org."); return; }
     var list = Array.prototype.slice.call(files);
@@ -2122,15 +2126,34 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
      relay boundary refuses every save, and uploads are refused the same way. ---- */
   var VIEWAS = null;
   try { var vaq = new URLSearchParams(location.search).get("viewas"); if (vaq) VIEWAS = { slug: vaq }; } catch (e0) {}
+  /* The site's own View As (CN-093): this tab is signed in as someone else, read-only at the relay. */
+  var SITEVA = null;   /* set at start-up, below, once this tab's sign-in matches the site's */
   function viewAsBanner() {
+    if (SITEVA) {
+      var until = ""; try { until = new Date(SITEVA.expiresAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); } catch (e1) {}
+      return '<div class="vabar"><span class="va-l">Viewing As</span><span class="va-c">' + esc(SITEVA.name || SITEVA.email || "") +
+        '</span><span class="va-r">their screen, read-only' + (until ? " until " + esc(until) : "") + '</span><span class="va-ro">Nothing Saves</span>' +
+        '<button class="va-out" type="button" id="va-out">Stop Viewing</button></div>';
+    }
     if (!VIEWAS) return "";
     return '<div class="vabar"><span class="va-l">Viewing As</span><span class="va-c">' + esc((book && (book.legalName || book.firm)) || VIEWAS.slug) +
       '</span><span class="va-r">an assessor’s screen, exactly as they see it</span><span class="va-ro">Nothing Saves</span>' +
       '<button class="va-out" type="button" id="va-out">Back to My View</button></div>';
   }
   function leaveViewAs() {
+    if (SITEVA) { stopSiteViewAs(); location.href = location.pathname; return; }
     if (window.parent && window.parent !== window) { try { window.parent.postMessage({ type: "mismo-portal-close" }, location.origin); return; } catch (e) {} }
     location.href = location.pathname;
+  }
+  /* Stop the site's View As the way the shared sign-in does (resources.mismo.org/assets/session.js, restoreOwn): the
+     administrator's own sign-in, set aside when View As started, comes back. */
+  function stopSiteViewAs() {
+    try {
+      var KEY = "resources:session", own = localStorage.getItem(KEY + ":own");
+      localStorage.removeItem(KEY + ":own");
+      if (own) localStorage.setItem(KEY, own); else localStorage.removeItem(KEY);
+      if (own) sessionStorage.setItem("resources:service-orders:session", own); else sessionStorage.removeItem("resources:service-orders:session");
+    } catch (e) {}
   }
   function paneViewAs() {
     return '<div class="pg-h"><div><h1>View As</h1><p>See a firm’s own screen, drawn from its real records, exactly as its assessors see it. ' +
@@ -2280,6 +2303,9 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       "each step and what you find. Everything here is for your firm only.</p>" +
       "<p>The browser's <b>Back</b> button goes to the last page you were on and closes an open panel first; it never " +
       "undoes a change.</p>" +
+      "<p>MISMO administrators can see a firm's screen through <b>View As</b>: a firm from this portal's own menu, or a " +
+      "person from View As on the MISMO sign-in (the name in the top corner of any MISMO tool). Both are read-only: " +
+      "a bar along the top says so, and nothing pressed while it is on saves or uploads anything.</p>" +
 
       "<h3>The Tabs</h3>" +
       "<ul>" +
@@ -2574,7 +2600,8 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     if (VIEWAS) {
       /* only an administrator can view as a firm; anyone else simply gets their own screen */
       var f0 = sess.platformAdmin ? FIRMS.filter(function (f) { return f.slug === VIEWAS.slug || f.key === VIEWAS.slug; })[0] : null;
-      if (f0) mine = [f0]; else VIEWAS = null;
+      if (f0) { mine = [f0]; R.lock(function () { return "Nothing saves while you are viewing as " + ((book && book.firm) || "a firm") + "."; }); }
+      else VIEWAS = null;
     }
     var nva = el("nav-viewas"); if (nva) nva.hidden = !(sess.platformAdmin && !VIEWAS);
     var nhe = el("nav-health"); if (nhe) nhe.hidden = !(sess.platformAdmin && !VIEWAS);
@@ -2631,6 +2658,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     });
 
     el("as-out").addEventListener("click", function () {
+      if (SITEVA) stopSiteViewAs();   /* signing out of View As goes back to your own sign-in, as on every MISMO page */
       try { R.signOut(); } catch (e) {}
       location.reload();
     });
@@ -2650,13 +2678,22 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
 
   /* One sign-in for resources.mismo.org: someone already signed in on another MISMO tool (MISMO staff
      in the CMS) is signed in here too, as themselves. */
+  /* The site's own View As (CN-093): while it is on, it wins over this tab's own sign-in, so the portal shows
+     what the person being viewed sees and the relay refuses every save. A copy left over from a View As that
+     has stopped is replaced by the site's sign-in again. */
   try {
-    if (!sessionStorage.getItem("resources:service-orders:session")) {
-      var site = JSON.parse(localStorage.getItem("resources:session") || "null");
-      if (site && site.token && (!site.expiresAt || new Date(site.expiresAt).getTime() > Date.now()))
-        sessionStorage.setItem("resources:service-orders:session", JSON.stringify(site));
-    }
+    var own = JSON.parse(sessionStorage.getItem("resources:service-orders:session") || "null");
+    var site = JSON.parse(localStorage.getItem("resources:session") || "null");
+    var siteOk = !!(site && site.token && (!site.expiresAt || new Date(site.expiresAt).getTime() > Date.now()));
+    if (siteOk && (!own || site.viewAs || own.viewAs)) sessionStorage.setItem("resources:service-orders:session", JSON.stringify(site));
+    else if (own && own.viewAs) sessionStorage.removeItem("resources:service-orders:session");
   } catch (e1) {}
+  (function () { var s1 = R.session(); if (s1 && s1.viewAs) { SITEVA = s1; VIEWAS = null; } })();
+  /* Starting or stopping View As in another tab reloads this one, as on every MISMO page, so nothing seen as
+     someone else stays on screen (or the other way round). */
+  window.addEventListener("storage", function (ev) {
+    if (ev.key === "resources:session" && /"viewAs"/.test(ev.oldValue || "") !== /"viewAs"/.test(ev.newValue || "")) location.reload();
+  });
   Promise.resolve(R.boot()).then(function () {
     if (R.signedIn()) start(); else gate("");
   })["catch"](function () { gate(""); });

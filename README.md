@@ -5,6 +5,17 @@ and sees only its own engagements: the companies it is assessing, their question
 certification script, its schedule, and the steps it records. MISMO administrators see any firm's screen read-only
 through **View As** (opened from the CMS, "Assessor Portal" firm cards).
 
+### View As is read-only (CN-093, Nov 28, 2026)
+
+- **The site's own View As** (an administrator viewing a person from the sign-in chip on any MISMO page): the portal
+  picks it up from the shared sign-in, shows that person's screen with a "Viewing As" bar and Stop Viewing, and every
+  save goes to the relay, which refuses it (403 `VIEW_ONLY`, read-only token). Uploads are refused in the page (they go
+  through the documents flow, not the relay). Starting or stopping View As in another tab reloads the portal.
+- **The portal's own View As of a firm** (`?viewas=<firm>`, platform administrators only) uses the administrator's own
+  sign-in, which can save. So `relay.js` is locked (`MISMO_RELAY.lock`) as the firm opens: every save, including the
+  head probe, is refused before any request is sent, and the lock has no undo.
+- A 403 `VIEW_ONLY` from the relay is shown in plain words ("... read-only, so nothing was saved"), as the other pages do.
+
 ## Which repository serves this page
 
 **This one.** `resources.mismo.org` is the organization's Pages domain (held by `GitMISMO.github.io`); this repository
@@ -61,6 +72,8 @@ Every change runs **Checks and Publish** (`.github/workflows/checks.yml`):
 3. `tests/click-through.js`: opens the portal as an assessor and as an administrator (View As), at desktop width in
    light mode and phone width in dark mode, and clicks every menu item, every engagement and every tab. Any script
    error, "NaN" on screen or a page wider than the screen fails the run. Saves are refused, so nothing is written.
+   It also presses Save in both kinds of View As: the portal's own must send no save request at all, and the site's
+   must show the relay's 403 `VIEW_ONLY` in plain words.
 
 To run them yourself: `npm install acorn acorn-walk playwright`, `npx playwright install chromium`, then the three
 commands above. A red run means the change was not published: fix it and commit again.
