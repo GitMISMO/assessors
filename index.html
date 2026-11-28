@@ -693,7 +693,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
 (function () {
   "use strict";
 
-  /* In View As nothing saves (CN-093, Nov 28, 2026). The site's own View As (started from the sign-in chip on
+  /* In View As nothing saves (CN-096, Nov 28, 2026). The site's own View As (started from the sign-in chip on
      any MISMO page) signs in as the person being viewed with a read-only token: the relay refuses every save
      (403 VIEW_ONLY). The portal's own View As of a firm (?viewas=) uses the administrator's sign-in, so relay.js
      is locked in start() and refuses every save itself, before any request is sent. */
@@ -1720,7 +1720,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
   function saveSays(err, what) {
     var m = err && err.message ? String(err.message) : "";
     if (err && err.readOnly) return m;
-    /* 403 VIEW_ONLY from the relay (CN-093), as the other MISMO pages say it: nothing was saved. */
+    /* 403 VIEW_ONLY from the relay (CN-096), as the other MISMO pages say it: nothing was saved. */
     if (err && err.viewOnly) return err.viewAs || SITEVA ? "Viewing as someone else is read-only, so nothing was saved." :
       "View only: this account can see everything here but not save, so nothing was saved.";
     if (err && err.closed) return "Your sign-in has run out or does not allow this. Sign in again, then try once more.";
@@ -1771,7 +1771,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     if (!e || !files || !files.length) return;
     if (VIEWAS || R.locked()) { upSay(row, "bad", "Nothing saves while you are viewing as " + (book.firm || "a firm") + "."); return; }
     /* the site's own View As: the files would reach SharePoint through the flow before the relay could refuse the
-       list, so they are refused here (CN-093) */
+       list, so they are refused here (CN-096) */
     if (SITEVA) { upSay(row, "bad", "Viewing as someone else is read-only, so nothing was uploaded."); return; }
     if (!canEditFirm()) return;
     if (!UPLOAD_URL) { upSay(row, "bad", "Uploading is being switched on by MISMO. Until then, email the files to certifications@mismo.org."); return; }
@@ -2126,7 +2126,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
      relay boundary refuses every save, and uploads are refused the same way. ---- */
   var VIEWAS = null;
   try { var vaq = new URLSearchParams(location.search).get("viewas"); if (vaq) VIEWAS = { slug: vaq }; } catch (e0) {}
-  /* The site's own View As (CN-093): this tab is signed in as someone else, read-only at the relay. */
+  /* The site's own View As (CN-096): this tab is signed in as someone else, read-only at the relay. */
   var SITEVA = null;   /* set at start-up, below, once this tab's sign-in matches the site's */
   function viewAsBanner() {
     if (SITEVA) {
@@ -2678,7 +2678,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
 
   /* One sign-in for resources.mismo.org: someone already signed in on another MISMO tool (MISMO staff
      in the CMS) is signed in here too, as themselves. */
-  /* The site's own View As (CN-093): while it is on, it wins over this tab's own sign-in, so the portal shows
+  /* The site's own View As (CN-096): while it is on, it wins over this tab's own sign-in, so the portal shows
      what the person being viewed sees and the relay refuses every save. A copy left over from a View As that
      has stopped is replaced by the site's sign-in again. */
   try {

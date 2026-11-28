@@ -5,7 +5,7 @@
 
    Four people are tried: an assessor (one firm key), a MISMO administrator viewing as a firm (View As), a
    MISMO administrator on their own screen (View As chooser, Help, System Health), and an assessor seen through the
-   site's own View As (the sign-in chip's; CN-093). In both View As the Save on Your Schedule is pressed: the
+   site's own View As (the sign-in chip's; CN-096). In both View As the Save on Your Schedule is pressed: the
    portal's own View As must send no save at all, and the site's must show the relay's 403 VIEW_ONLY in plain words.
    At 1400px light and 390px dark: every menu item, every engagement and every tab in its panel.
 
@@ -22,7 +22,7 @@ const PEOPLE = {
   admin: { platformAdmin: true, access: { "as-falcon": "admin", "as-actualize": "admin", "as-vianteye": "admin" }, name: "Test Administrator", email: "test@mismo.org" },
   /* a MISMO administrator on their own screen (View As chooser, Help, System Health), 22 Nov 2026 */
   home: { platformAdmin: true, access: { "as-falcon": "admin", "as-actualize": "admin", "as-vianteye": "admin" }, name: "Test Administrator", email: "test@mismo.org" },
-  /* the site's own View As (CN-093, Nov 28, 2026): an administrator viewing an assessor from the sign-in chip. The
+  /* the site's own View As (CN-096, Nov 28, 2026): an administrator viewing an assessor from the sign-in chip. The
      session is in the shared sign-in's place (localStorage), as session.js leaves it; the relay answers VIEW_ONLY. */
   siteview: { shared: true, viewAs: { by: "test@mismo.org" }, access: { "as-falcon": "staff" }, name: "Test Assessor", email: "test@example.com" }
 };
@@ -134,7 +134,7 @@ async function backJs() {
       }
       mark("Back button");
     }
-    /* View As saves nothing (CN-093, Nov 28, 2026). The portal's own View As of a firm: pressing Save on Your Schedule,
+    /* View As saves nothing (CN-096, Nov 28, 2026). The portal's own View As of a firm: pressing Save on Your Schedule,
        and a save asked of relay.js directly, are refused before any request leaves the page. The site's own View As:
        the save goes to the relay, which refuses it (403 VIEW_ONLY), and the page says so in plain words. */
     if (who === "admin" || who === "siteview") {

@@ -5,7 +5,7 @@ and sees only its own engagements: the companies it is assessing, their question
 certification script, its schedule, and the steps it records. MISMO administrators see any firm's screen read-only
 through **View As** (opened from the CMS, "Assessor Portal" firm cards).
 
-### View As is read-only (CN-093, Nov 28, 2026)
+### View As is read-only (CN-096, Nov 28, 2026)
 
 - **The site's own View As** (an administrator viewing a person from the sign-in chip on any MISMO page): the portal
   picks it up from the shared sign-in, shows that person's screen with a "Viewing As" bar and Stop Viewing, and every

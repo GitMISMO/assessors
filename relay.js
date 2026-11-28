@@ -96,7 +96,7 @@
     e.missing = status === 404 || code === 'NOT_FOUND';
     e.conflict = status === 409 || code === 'CONFLICT';
     /* 403 VIEW_ONLY: the relay refused a save because this account (or this View As session) may only look.
-       viewAs is set when it is the site's own View As (CN-093), so the page can say why. */
+       viewAs is set when it is the site's own View As (CN-096), so the page can say why. */
     e.viewOnly = code === 'VIEW_ONLY' || code === 'VIEW_AS_READ_ONLY';
     e.viewAs = !!(body && body.viewAs) || code === 'VIEW_AS_READ_ONLY';
     return e;
@@ -202,7 +202,7 @@
   /* POST /{project}/commit { message, parentSha, files:[{path, content, encoding}] }
      -> { commit, savedBy }.  One to fifty files, one commit, all or nothing:
      a single disallowed path rejects the whole thing before anything is written. */
-  /* ---- the save lock (CN-093, Nov 28, 2026) -------------------------------
+  /* ---- the save lock (CN-096, Nov 28, 2026) -------------------------------
      The portal's own View As (?viewas=<firm>) shows a firm's screen to a MISMO administrator, whose sign-in
      can save. So while it is on, this module refuses every save itself, before a single request is sent
      (not even the head probe below): every write in the page comes through commit(), so nothing can reach
