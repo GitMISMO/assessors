@@ -43,7 +43,9 @@ The foot of **Help** shows which copy of the page is open (a fingerprint and whe
 page checks for a newer copy and offers a reload. MISMO administrators also see **System Health** in the menu: whether the
 relay answers, when each firm's engagements last arrived from the CMS (amber after a day and a half), whether a firm's
 latest step is newer than its engagements (not picked up yet), its latest upload and weekly times, and any script problem
-since the page opened. It reads only.
+since the page opened. It reads only. Background problems go there, never on a pop-up or banner for the firms or staff
+(CN-120, Nov 30, 2026); the only lines firms see are about their own action (a save that will go through in a few
+minutes, a file too big), worded calmly and naming no flow, job or feed.
 
 ## Files
 

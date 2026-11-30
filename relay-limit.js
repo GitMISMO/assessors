@@ -82,8 +82,9 @@
         document.body.appendChild(box);
       }
       var at = pausedUntil();
-      box.textContent = 'GitHub is busy, so ' + (waiting === 1 ? 'your change' : 'your ' + waiting + ' changes') + ' will save shortly' +
-        (at ? ' (about ' + clock(at) + ')' : '') + '. It is kept here; nothing is lost.';
+      /* about the person's own save, calmly, naming nothing in the background (CN-120) */
+      box.textContent = (waiting === 1 ? 'Your change' : 'Your ' + waiting + ' changes') + ' will save in a few minutes' +
+        (at ? ' (about ' + clock(at) + ')' : '') + '. ' + (waiting === 1 ? 'It is' : 'They are') + ' kept here, so nothing is lost.';
     } catch (e) {}
   }
   window.addEventListener('beforeunload', function (e) { if (waiting) { e.preventDefault(); e.returnValue = ''; return ''; } });
