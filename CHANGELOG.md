@@ -4,6 +4,7 @@ One line for each change people would notice, newest first. Add a line here with
 
 ## November 2026
 
+- **Nov 29:** Saves wait out GitHub's hourly limit instead of failing: a step, finding, upload record or weekly time is kept, a quiet line says it will save shortly, and it saves by itself once GitHub is ready (CN-117).
 - **Nov 28:** View As is read-only for certain. The View As on the MISMO sign-in works here too (the person's own screen, with a Viewing As bar and Stop Viewing; MISMO's relay refuses every save). The portal's own View As of a firm sends no save at all. A save refused as view-only now says so in plain words (CN-096).
 - **Nov 26:** The masthead matches the Certification Management System's exactly (68px navy bar, the same logo box, a thin divider and the page name in light blue), so the MISMO logo sits in the same spot as in every other tool. The older December hat code is gone; the shared hat replaces it (CN-053).
 - **Nov 25:** The browser's Back button works: it goes to the last page you were on in the menu and closes an open engagement first; it never undoes a change (CN-033).

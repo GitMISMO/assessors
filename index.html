@@ -669,6 +669,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
 <!-- Where the relay lives. relay.js reads window.RELAY; without it every call
      goes to a relative URL and nothing can sign in. Copied from Service Orders. -->
 <script>window.RELAY={"base": "https://rgvdi67cg27o5kcmiytcqbqnrm0hmztx.lambda-url.us-east-1.on.aws", "projects": ["as-falcon", "as-actualize", "as-vianteye"], "slugs": {"as-falcon": "falcon", "as-actualize": "actualize", "as-vianteye": "vianteye"}, "lite": [], "note": "base is the relay's Lambda function URL. projects is every key this page may sign in against, tried in turn: the three assessor firms. (Until 25 Oct 2026 this held the Service Orders keys, copied with relay.js, so an account with only an assessor key could not sign in.)"};</script>
+<script src="relay-limit.js"></script>  <!-- waits out GitHub's hourly limit (CN-117) -->
 <script src="relay.js"></script>
 <script>
 /* ── The assessor portal ──────────────────────────────────────────────────────
@@ -2303,6 +2304,8 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       "each step and what you find. Everything here is for your firm only.</p>" +
       "<p>The browser's <b>Back</b> button goes to the last page you were on and closes an open panel first; it never " +
       "undoes a change.</p>" +
+      "<p>If GitHub, where the portal keeps your work, is busy for a few minutes, a line at the foot of the screen says " +
+      "your change will save shortly. Keep the page open: the change is kept and saves by itself once GitHub is ready.</p>" +
       "<p>MISMO administrators can see a firm's screen through <b>View As</b>: a firm from this portal's own menu, or a " +
       "person from View As on the MISMO sign-in (the name in the top corner of any MISMO tool). Both are read-only: " +
       "a bar along the top says so, and nothing pressed while it is on saves or uploads anything.</p>" +

@@ -50,6 +50,12 @@ since the page opened. It reads only.
 - `index.html`: the whole portal (layout, styles in `portal.css`, and the application script).
 - `relay.js`: signing in and reading/saving through the relay (`window.RELAY` in `index.html` lists the only keys it
   may use: `as-falcon`, `as-actualize`, `as-vianteye`).
+- `relay-limit.js` (CN-117, Nov 29, 2026; loaded before `relay.js`): GitHub's hourly limit. Every MISMO app shares the
+  relay's one GitHub account and its 5,000 calls an hour. A rate-limit answer (429, `RATE_LIMITED`, or "rate limit
+  exceeded") pauses all relay reads for 5 minutes or until the reset time given; a save that hits it is kept, a quiet line
+  says it will save shortly, and it is sent once the pause is over (never lost). The portal re-reads nothing from the
+  relay on a timer: it reads when a firm opens it or opens a screen (the 15-minute version check reads the page itself
+  from GitHub Pages, not the relay, and skips hidden tabs).
 - `portal.css`: the portal's look.
 - `/assets/back.js` (shared, owned by Forms and shared pages; loaded in `<head>`, never copied here): the browser's Back
   button goes to the last menu page and closes an open engagement first (CN-033). The engagement panel registers itself
@@ -74,6 +80,9 @@ Every change runs **Checks and Publish** (`.github/workflows/checks.yml`):
    error, "NaN" on screen or a page wider than the screen fails the run. Saves are refused, so nothing is written.
    It also presses Save in both kinds of View As: the portal's own must send no save request at all, and the site's
    must show the relay's 403 `VIEW_ONLY` in plain words.
+
+4. `tests/rate-limit.js`: a forced 429 on a save keeps the change, pauses reads, shows the quiet line, and saves it
+   after the pause.
 
 To run them yourself: `npm install acorn acorn-walk playwright`, `npx playwright install chromium`, then the three
 commands above. A red run means the change was not published: fix it and commit again.

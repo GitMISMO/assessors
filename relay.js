@@ -261,6 +261,10 @@
       return commit(project, [jsonFile(path, next)], message);
     }).catch(function (e) {
       if (e.conflict && tries > 1) return update(project, path, change, message, fallback, tries - 1);
+      /* GitHub's hourly limit (CN-117, Nov 29, 2026): the save is kept, never given up. relay-limit.js holds the save
+         itself; a read paused before it waits out the pause here, and the same change is applied and sent then. */
+      var L = global.MISMO_RELAY_LIMIT;
+      if (L && L.limited(e)) return L.afterPause(function () { return update(project, path, change, message, fallback, tries); });
       throw e;
     });
   }
