@@ -23,7 +23,7 @@ jobs:
           node-version: '20'
       - name: Install the checking tools
         run: |
-          npm install --no-save --no-audit --no-fund acorn@8.12.1 acorn-walk@8.3.4 playwright@1.48.2
+          npm install --no-save --no-audit --no-fund acorn@8.12.1 acorn-walk@8.3.4 playwright@1.48.2 axe-core@4.10.2
           npx playwright install --with-deps chromium
       - name: Every script parses, and no function is defined twice
         run: node tests/check-scripts.js

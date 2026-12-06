@@ -9,7 +9,10 @@
    portal's own View As must send no save at all, and the site's must show the relay's 403 VIEW_ONLY in plain words.
    At 1400px light and 390px dark: every menu item, every engagement and every tab in its panel.
 
-   Run: node tests/click-through.js   (needs playwright and its Chromium) */
+   Each of those screens is also scanned for accessibility problems with axe-core (CN-311, Dec 6, 2026: WCAG 2.1 A
+   and AA rules, among them labels, names, contrast and keyboard use); any one found fails the run.
+
+   Run: node tests/click-through.js   (needs playwright and its Chromium, and axe-core) */
 "use strict";
 const { chromium } = require("playwright");
 const CLOCK = require("./clock.js");
@@ -18,6 +21,16 @@ const path = require("path");
 const ROOT = path.join(__dirname, "..");
 const FIXTURE = fs.readFileSync(path.join(__dirname, "fixtures", "engagements.json"));
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml" };
+const AXE = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
+/* preload off: it fetches stylesheets, which the page safety list rightly refuses */
+const A11Y_RULES = { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, preload: false };
+/* Accessibility scan of what is on screen now: one line per rule broken, with up to three places it is broken. */
+async function a11y(page) {
+  if (!(await page.evaluate(() => !!window.axe))) await page.evaluate(AXE);
+  const r = await page.evaluate(o => window.axe.run(document, o), A11Y_RULES);
+  return r.violations.map(v => "accessibility: " + v.id + " (" + v.impact + ", " + v.nodes.length + "): " + v.help + " at " +
+    v.nodes.slice(0, +(process.env.A11Y_SHOW || 3)).map(n => n.target.join(" ") + ((n.any[0] && n.any[0].data && n.any[0].data.contrastRatio) ? " " + n.any[0].data.contrastRatio + ":1 " + n.any[0].data.fgColor + " on " + n.any[0].data.bgColor : "")).join(" | "));
+}
 const PEOPLE = {
   assessor: { access: { "as-falcon": "write" }, name: "Test Assessor", email: "test@example.com" },
   admin: { platformAdmin: true, access: { "as-falcon": "admin", "as-actualize": "admin", "as-vianteye": "admin" }, name: "Test Administrator", email: "test@mismo.org" },
@@ -51,6 +64,7 @@ async function backJs() {
     if (shared) await ctx.addInitScript(s => { try { if (!localStorage.getItem("resources:session")) localStorage.setItem("resources:session", s); } catch (e) {} }, JSON.stringify(sess));
     else await ctx.addInitScript(s => { try { sessionStorage.setItem("resources:service-orders:session", s); } catch (e) {} }, JSON.stringify(sess));
     let sent = 0;
+    const peSaves = [];   /* page errors sent to the firm's notify/assessment/page-errors.json (CN-311) */
     const page = await ctx.newPage();
     const errs = [];
     page.on("pageerror", e => errs.push("script error: " + e.message));
@@ -67,6 +81,7 @@ async function backJs() {
         return route.fulfill({ status: 404, body: "" });
       }
       if (/lambda-url\.[\w-]+\.on\.aws$/.test(u.hostname)) {
+        if (route.request().method() !== "GET" && /page-errors\.json/.test(route.request().postData() || "")) { peSaves.push(route.request().postData()); return route.fulfill({ status: 403, contentType: "application/json", body: '{"error":"VIEW_ONLY"}' }); }
         if (route.request().method() !== "GET") { writes++; sent++; return route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify(sess.viewAs ? { error: "VIEW_ONLY", viewAs: true } : { error: "VIEW_ONLY" }) }); }
         if (/^\/as-\w+\/file\/engagements\/\w+\.json$/.test(u.pathname) && !/-inbox\.json$/.test(u.pathname))
           return route.fulfill({ contentType: "application/json", body: JSON.stringify({ sha: "x", size: FIXTURE.length, content: FIXTURE.toString("base64") }) });
@@ -76,15 +91,15 @@ async function backJs() {
       return route.abort();
     });
     const tag = who + " " + width + "px " + scheme;
-    const mark = name => { steps++; if (errs.length) { failures += errs.length; errs.splice(0).forEach(e => console.log("PROBLEM  " + tag + " @ " + name + ": " + e)); } };
+    const mark = async name => { steps++; (await a11y(page).catch(e => ["accessibility scan failed: " + e.message])).forEach(e => errs.push(e)); if (errs.length) { failures += errs.length; errs.splice(0).forEach(e => console.log("PROBLEM  " + tag + " @ " + name + ": " + e)); } };
     await page.goto("https://resources.mismo.org/assessors/" + (who === "admin" ? "?viewas=falcon" : ""));
     await page.waitForTimeout(2500);
-    mark("load");
+    await mark("load");
     const navs = await page.$$eval('.hq nav button[data-hq]', b => b.filter(x => !x.hidden).map(x => x.getAttribute("data-hq")));
     if (!navs.length) { failures++; console.log("PROBLEM  " + tag + ": no menu drawn (the page did not sign in)"); }
     for (const n of navs) {
       await page.evaluate(n => { const b = document.querySelector('.hq nav button[data-hq="' + n + '"]'); if (b) b.click(); }, n);
-      await page.waitForTimeout(350); mark("menu " + n);
+      await page.waitForTimeout(350); await mark("menu " + n);
       const text = await page.evaluate(() => document.body.innerText);
       if (/\bNaN\b|undefined/.test(text)) { failures++; console.log("PROBLEM  " + tag + " @ menu " + n + ": the page shows NaN or undefined"); }
     }
@@ -94,11 +109,11 @@ async function backJs() {
     const rows = await page.$$eval("[data-open]", b => [...new Set(b.map(x => x.getAttribute("data-open")))]);
     for (const r of rows) {
       await page.evaluate(r => { const b = document.querySelector('[data-open="' + r + '"]'); if (b) b.click(); }, r);
-      await page.waitForTimeout(300); mark("engagement " + r);
+      await page.waitForTimeout(300); await mark("engagement " + r);
       const tabs = await page.$$eval('[role="tab"][data-ptab]', b => b.map(x => x.getAttribute("data-ptab")));
       for (const t of tabs) {
         await page.evaluate(t => { const b = document.querySelector('[role="tab"][data-ptab="' + t + '"]'); if (b) b.click(); }, t);
-        await page.waitForTimeout(150); mark("engagement " + r + " tab " + t);
+        await page.waitForTimeout(150); await mark("engagement " + r + " tab " + t);
       }
       await page.keyboard.press("Escape");
       await page.evaluate(() => { const b = document.querySelector('.hq nav button[data-hq="open"]'); if (b) b.click(); });
@@ -134,7 +149,7 @@ async function backJs() {
         if ((await state()).panel) problem("the X did not close the panel");
         await back(); st = await state(); if (st.tab !== start) problem("after closing the panel with its X, Back should go straight to the page before: " + JSON.stringify(st));
       }
-      mark("Back button");
+      await mark("Back button");
     }
     /* View As saves nothing (CN-096, Nov 28, 2026). The portal's own View As of a firm: pressing Save on Your Schedule,
        and a save asked of relay.js directly, are refused before any request leaves the page. The site's own View As:
@@ -164,7 +179,18 @@ async function backJs() {
         if (pressed && sent === before) problem("the save never reached the relay, so the relay's refusal was not tried");
         if (pressed && !/read-only, so nothing was saved/.test(said)) problem("VIEW_ONLY not shown in plain words: " + JSON.stringify(said));
       }
-      mark("View As save");
+      await mark("View As save");
+    }
+    /* Page errors (CN-311, cms-errs): an error on an assessor's own screen is sent once to the firm's
+       notify/assessment/page-errors.json, without the address in it; in either View As nothing is sent. */
+    if (width === 1400) {
+      await page.evaluate(() => { for (let i = 0; i < 2; i++) window.dispatchEvent(new ErrorEvent("error", { message: "Test failure for someone@example.com", filename: location.href, lineno: 1 })); });
+      await page.waitForTimeout(3000);
+      errs.length = 0;
+      const want = who === "assessor" ? 1 : 0;
+      if (peSaves.length !== want) { failures++; console.log("PROBLEM  " + tag + " @ page errors: expected " + want + " save(s) of the error, got " + peSaves.length); }
+      if (peSaves.some(b => b.includes("example.com"))) { failures++; console.log("PROBLEM  " + tag + " @ page errors: an email address was sent with the error"); }
+      steps++;
     }
     if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)) { failures++; console.log("PROBLEM  " + tag + ": the page is wider than the screen"); }
     await ctx.close();

@@ -4,6 +4,8 @@ One line for each change people would notice, newest first. Add a line here with
 
 ## December 2026
 
+- **Dec 6:** Easier to read: grey and amber text is darker in the light theme, grey text lighter in the dark theme, the View As bar's labels and the file-type badges have more contrast, and the two wide Help tables can be scrolled with the keyboard on a phone. The automatic checks now scan every screen for accessibility problems and fail if they find one.
+- **Dec 6:** A script error on an assessor's screen is now noted in the firm's own records (once a day per error, with no name) and reaches the CMS's morning health check, so the Failure Watcher sees it. Nothing changes on screen; nothing is noted in View As.
 - **Dec 6:** The portal now has a page safety list (Content-Security-Policy): the browser only runs code from MISMO's own site and only sends data to MISMO's relay and the documents flow, so an injected script can't run or send records anywhere else. Nothing looks or works differently (CN-227).
 
 ## November 2026

@@ -458,7 +458,7 @@ body.as-noshell .railscrim{display:none}
 .dl:hover{background:var(--surface-2)}
 .dl-n{flex:1;min-width:0;font-size:13px;overflow-wrap:anywhere}
 .dl-m{font-size:11.5px;color:var(--ink-3);white-space:nowrap}
-.fi{flex:0 0 34px;height:22px;border-radius:3px;font-size:9px;font-weight:700;letter-spacing:.03em;display:flex;align-items:center;justify-content:center;color:#fff;background:#6c899f}
+.fi{flex:0 0 34px;height:22px;border-radius:3px;font-size:9px;font-weight:700;letter-spacing:.03em;display:flex;align-items:center;justify-content:center;color:#fff;background:#56708a}
 .fi-pdf{background:#b3372c}.fi-xls{background:#0f7b5c}.fi-doc{background:#2b5797}.fi-vid{background:#7a4fb3}.fi-img{background:#b5651d}.fi-msg{background:#14486e}
 .drop{margin-top:12px;border:2px dashed var(--border-strong);border-radius:8px;padding:18px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;background:var(--surface-2)}
 .drop svg{width:26px;height:26px;fill:none;stroke:var(--navy-mid);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -471,6 +471,8 @@ body.as-noshell .railscrim{display:none}
 .va-l{font-size:10px;font-weight:700;letter-spacing:.11em;text-transform:uppercase;color:#d9cdf7}
 .va-c{font-weight:700;font-size:14px}.va-r{font-size:12.5px;color:#e6defb}
 .va-ro{margin-left:auto;font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;background:#ffcf73;color:#2a1d05;border-radius:3px;padding:3px 9px}
+/* CN-311: portal.css styles .vabar .va-l and .va-ro more specifically (sky and amber, too faint on purple and dark amber); these win */
+.vabar .va-l{color:#d9cdf7}.vabar .va-ro{background:#ffcf73;color:#2a1d05}
 .va-out{font:inherit;font-size:12.5px;font-weight:700;background:#fff;color:#3F2A7A;border:0;border-radius:5px;padding:6px 12px;cursor:pointer}
 .vas{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
 .va-card{display:flex;flex-direction:column;gap:8px;align-items:flex-start;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:16px;text-decoration:none;color:var(--ink)}
@@ -2208,8 +2210,38 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
      uploads and weekly times. Read only; nothing here saves. */
   var health = null, healthAt = 0;
   var PAGE_ERRORS = [];
-  window.addEventListener("error", function (ev) { PAGE_ERRORS.push((ev && ev.message) || "script error"); });
-  window.addEventListener("unhandledrejection", function (ev) { PAGE_ERRORS.push("a request did not finish: " + ((ev && ev.reason && ev.reason.message) || "unknown")); });
+  window.addEventListener("error", function (ev) { var m = (ev && ev.message) || "script error"; PAGE_ERRORS.push(m); pageError(m, ev && ev.filename ? ev.filename + ":" + (ev.lineno || 0) : ""); });
+  window.addEventListener("unhandledrejection", function (ev) { var m = "a request did not finish: " + ((ev && ev.reason && ev.reason.message) || "unknown"); PAGE_ERRORS.push(m); pageError(m, ""); });
+  /* Page errors to the CMS health report (CN-311, cms-errs, Dec 6, 2026). Each error on an assessor's screen is also
+     saved, at most once a day per error and 5 a page load, to the firm's own notify/assessment/page-errors.json
+     { entries: [{ id, message, where, view, first, last, count }] } (no names or addresses, kept 30 days). cms-data's
+     assessor inbox copies them to data/assessor-page-errors.json and the morning health check lists the ones from the
+     last two working days in data/health-report.json for the Failure Watcher. Nothing is shown to the person, nothing
+     saves in either View As or for someone with View only, and a save that fails is let go. */
+  var PE_SENT = {}, PE_COUNT = 0;
+  function pageError(message, where) {
+    try {
+      message = String(message || "").replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "(address)").slice(0, 300);
+      if (!message || /ResizeObserver loop|^Script error\.?$/i.test(message)) return;
+      if (!current || !current.key || VIEWAS || SITEVA || R.locked()) return;
+      var ss = R.session() || {}, role = (ss.access || {})[current.key];
+      if (!ss.platformAdmin && (!role || role === "view")) return;   /* View only: the relay would refuse it */
+      var h = 0; for (var i = 0; i < message.length; i++) h = (h * 31 + message.charCodeAt(i)) | 0;
+      var day = new Date().toISOString().slice(0, 10), id = day + "-" + (h >>> 0).toString(36);
+      if (PE_SENT[id] || PE_COUNT >= 5) return;
+      PE_SENT[id] = 1; PE_COUNT++;
+      var key = current.key, now = new Date().toISOString(), cut = Date.now() - 30 * 864e5;
+      var view = ""; try { var on = document.querySelector(".hq nav button[data-hq].on, .hq nav button[data-hq][aria-current]"); view = on ? on.getAttribute("data-hq") || "" : ""; } catch (e1) {}
+      setTimeout(function () {
+        Promise.resolve(R.update(key, "notify/assessment/page-errors.json", function (cur) {
+          var list = ((cur && cur.entries) || []).filter(function (x) { return x && Date.parse(x.last || x.first || "") > cut && x.id !== id; });
+          var was = ((cur && cur.entries) || []).filter(function (x) { return x && x.id === id; })[0] || { first: now, count: 0 };
+          list.push({ id: id, message: message, where: String(where || "").replace(/^https:\/\/resources\.mismo\.org/, "").slice(0, 160), view: view, first: was.first, last: now, count: (was.count || 0) + 1 });
+          return { kind: "assessor-page-errors", entries: list.slice(-50) };
+        }, "Page error noted", { entries: [] }, 3)).catch(function () {});
+      }, 1500);
+    } catch (e) { /* never let the reporter itself throw */ }
+  }
   function hoursSince(iso) { var t = Date.parse(iso); return isNaN(t) ? null : (Date.now() - t) / 36e5; }
   function whenText(iso) {
     var t = Date.parse(iso); if (isNaN(t)) return "never";
@@ -2329,7 +2361,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       "folder in MISMO's certification library. Large demo recordings are fine: anything over 70 MB goes up in parts, with the progress shown, so keep the page open until it says the file is in. There is no need to send anything through Teams.</p>" +
 
       "<h3>The Order a Certification Runs In</h3>" +
-      "<table><thead><tr><th>Step</th><th>Who Moves</th><th>What Happens</th></tr></thead><tbody>" +
+      "<table tabindex=\"0\" aria-label=\"Steps in an engagement\"><thead><tr><th>Step</th><th>Who Moves</th><th>What Happens</th></tr></thead><tbody>" +
       "<tr><td>Application</td><td>Company</td><td>The company applies and signs the " +
       "application agreement. One application can request several products; each becomes its " +
       "own engagement.</td></tr>" +
@@ -2399,7 +2431,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       "Choose an outcome, write what you looked at and what it showed, and record it. Each " +
       "entry is kept with your name and the date, and nothing is ever overwritten - a later " +
       "entry is added above the earlier one.</p>" +
-      "<table><thead><tr><th>Outcome</th><th>Use It When</th></tr></thead><tbody>" +
+      "<table tabindex=\"0\" aria-label=\"Outcomes\"><thead><tr><th>Outcome</th><th>Use It When</th></tr></thead><tbody>" +
       "<tr><td>No findings</td><td>You tested it and it meets the standard. This is the " +
       "ordinary result; most items should end here.</td></tr>" +
       "<tr><td>Finding</td><td>You tested it and it does not meet the standard. This is what " +

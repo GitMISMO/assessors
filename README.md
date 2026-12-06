@@ -107,3 +107,14 @@ to the CMS, the documents flow, availability for the booking pages, and Service 
 reviews for its invoices. If a connection changes, update the map and the CMS Help page (Connections) in the same change.
 
 Questions: certifications@mismo.org.
+
+## Accessibility and page errors (CN-311, Dec 6, 2026)
+
+- `tests/click-through.js` scans every screen it opens (each person, menu item, engagement and panel tab, light and
+  dark) with axe-core (WCAG 2.1 A and AA: labels, names, contrast, keyboard use) and fails on any problem it finds.
+  The Checks workflow installs `axe-core` with the other checking tools.
+- A script error on an assessor's own screen is saved, at most once a day per error and 5 a page load, to the firm's
+  `notify/assessment/page-errors.json` (message, where, view, first, last, count; no names, addresses taken out, kept
+  30 days). Nothing is saved in either View As or for someone with View only, and nothing is shown. cms-data's
+  `assessor-inbox.js` copies it to `data/assessor-page-errors.json`, and the morning health check lists the last two
+  working days' errors in `data/health-report.json` for the Failure Watcher.
