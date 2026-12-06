@@ -12,6 +12,7 @@
    Run: node tests/click-through.js   (needs playwright and its Chromium) */
 "use strict";
 const { chromium } = require("playwright");
+const CLOCK = require("./clock.js");
 const fs = require("fs");
 const path = require("path");
 const ROOT = path.join(__dirname, "..");
@@ -44,7 +45,8 @@ async function backJs() {
   let failures = 0, steps = 0, writes = 0;
   for (const who of Object.keys(PEOPLE)) for (const [width, scheme] of [[1400, "light"], [390, "dark"]]) {
     const ctx = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme });
-    const sess = Object.assign({ token: "t", expiresAt: new Date(Date.now() + 36e5).toISOString() }, PEOPLE[who]);
+    await CLOCK.set(ctx);
+    const sess = Object.assign({ token: "t", expiresAt: new Date(CLOCK.now() + 36e5).toISOString() }, PEOPLE[who]);
     const shared = !!sess.shared; delete sess.shared;
     if (shared) await ctx.addInitScript(s => { try { if (!localStorage.getItem("resources:session")) localStorage.setItem("resources:session", s); } catch (e) {} }, JSON.stringify(sess));
     else await ctx.addInitScript(s => { try { sessionStorage.setItem("resources:service-orders:session", s); } catch (e) {} }, JSON.stringify(sess));

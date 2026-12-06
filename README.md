@@ -93,6 +93,10 @@ Every change runs **Checks and Publish** (`.github/workflows/checks.yml`):
 4. `tests/rate-limit.js`: a forced 429 on a save keeps the change, pauses reads, shows the quiet line, and saves it
    after the pause.
 
+No test assumes today's date (CN-275): `tests/clock.js` takes `TEST_NOW` (for example
+`TEST_NOW=2026-12-31T16:00:00Z node tests/click-through.js`), starts every test page's clock there and gives the test
+the same moment for its sample dates. Run the browser tests at a month-end and at Dec 31 after changing them.
+
 To run them yourself: `npm install acorn acorn-walk playwright`, `npx playwright install chromium`, then the three
 commands above. A red run means the change was not published: fix it and commit again.
 
