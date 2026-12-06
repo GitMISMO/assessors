@@ -50,7 +50,9 @@ const ROOT = path.join(__dirname, "..");
   const readDuring = await page.evaluate(() => MISMO_RELAY.read("as-test", "x.json").then(() => "read", e => e.status));
   if (calls.get !== before) problem("a read during the pause reached the relay");
   if (readDuring !== 429) problem("a read during the pause should answer 429, not " + readDuring);
-  await page.waitForFunction(() => window.__state !== "pending", null, { timeout: 15000 }).catch(() => {});
+  /* polled with page.evaluate, not page.waitForFunction: waitForFunction compiles its test with eval, which the page
+     safety list (Content-Security-Policy, CN-227) rightly refuses */
+  for (const end = Date.now() + 15000; Date.now() < end && await page.evaluate(() => window.__state === "pending"); ) await page.waitForTimeout(250);
   st = await page.evaluate(() => ({ s: window.__state, note: !!document.getElementById("relay-limit-note") }));
   if (st.s !== "saved") problem("after the pause the save should have gone through, but it is " + st.s);
   if (calls.commit !== 2) problem("expected the save to be sent twice (limited, then saved), sent " + calls.commit);

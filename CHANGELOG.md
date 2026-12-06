@@ -2,6 +2,10 @@
 
 One line for each change people would notice, newest first. Add a line here with every change to the portal.
 
+## December 2026
+
+- **Dec 6:** The portal now has a page safety list (Content-Security-Policy): the browser only runs code from MISMO's own site and only sends data to MISMO's relay and the documents flow, so an injected script can't run or send records anywhere else. Nothing looks or works differently (CN-227).
+
 ## November 2026
 
 - **Nov 30:** Background problems now show on System Health instead of pop-ups. The portal had none to move: its System Health page was already for MISMO administrators only. The line shown while a save waits for GitHub's hourly limit now just says your change will save in a few minutes, without naming GitHub (CN-120).

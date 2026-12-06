@@ -47,6 +47,13 @@ since the page opened. It reads only. Background problems go there, never on a p
 (CN-120, Nov 30, 2026); the only lines firms see are about their own action (a save that will go through in a few
 minutes, a file too big), worded calmly and naming no flow, job or feed.
 
+## Page safety list (CN-227, Dec 6, 2026)
+
+`index.html` carries a Content-Security-Policy as its first tag after `<meta charset>`: code only from this site (and
+inline), data only to this site, the relay, the documents flow (Power Platform) and SharePoint/Microsoft Graph for large
+uploads; fonts from Google Fonts; images from any https address. No `eval`. A new place the page uses must be added to
+the list in the same change. In browser tests use `page.evaluate` in a loop, not `page.waitForFunction` (it needs eval).
+
 ## Files
 
 - `index.html`: the whole portal (layout, styles in `portal.css`, and the application script).
@@ -75,7 +82,7 @@ overwritten, and check afterward that the live file matches what you uploaded.
 Every change runs **Checks and Publish** (`.github/workflows/checks.yml`):
 
 1. `tests/check-scripts.js`: every script parses, and no function is defined twice in the same scope.
-2. `tests/check-public.py`: nothing private in the page (addresses, invoice numbers, dollar figures, GitHub keys),
+2. `tests/check-public.py`: nothing private in the page (addresses, invoice numbers, dollar figures, GitHub keys), the page safety list (Content-Security-Policy, CN-227: present before any script, no wildcard for code or data),
    the relay settings are intact and point only at the assessor keys, and the test fixture is made up.
 3. `tests/click-through.js`: opens the portal as an assessor and as an administrator (View As), at desktop width in
    light mode and phone width in dark mode, and clicks every menu item, every engagement and every tab. Any script

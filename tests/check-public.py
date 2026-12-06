@@ -11,6 +11,8 @@ firm's own sign-in. Checked on every change:
   - the relay settings and relay.js are still wired in, and the relay may only be asked about the three
     assessor firm keys (as-...), never another tool's records
   - the test fixture is made up (its firm and every company are "Example ...")
+  - every page carries its page safety list (Content-Security-Policy, CN-227) before any script, naming the only
+    places it may load code from or send data to, with no wildcard for code or data
 
 Company names are checked against the private records by the "Public pages" check in cms-data; the list of
 companies cannot be written down here without publishing it.
@@ -69,6 +71,35 @@ if os.path.exists(fx):
     bad = sorted({e for e in EMAIL.findall(t) if not ALLOWED_EMAIL.search(e)})
     if bad:
         problems.append("the test fixture carries contact address(es)")
+
+# Page safety list (CN-227, Dec 6, 2026): every page carries a Content-Security-Policy naming the only places it may
+# load code from and send data to, before any script runs, so an injected script can't run from elsewhere or send
+# records out. Fails if a page has none, if it comes after a script, or if it lets code or data go anywhere.
+CSP = re.compile(r'<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)"', re.I)
+CSP_NEEDS = ("default-src", "script-src", "connect-src", "object-src", "base-uri")
+for f in sorted(os.listdir(ROOT)):
+    if not f.endswith(".html"):
+        continue
+    t = open(os.path.join(ROOT, f), encoding="utf-8").read()
+    m = CSP.search(t)
+    if not m:
+        problems.append("%s has no page safety list (Content-Security-Policy meta tag)" % f)
+        continue
+    first_script = t.find("<script")
+    if first_script != -1 and first_script < m.start():
+        problems.append("%s: the page safety list comes after a script, so that script isn't covered" % f)
+    rules = {}
+    for part in m.group(1).split(";"):
+        bits = part.split()
+        if bits:
+            rules[bits[0].lower()] = bits[1:]
+    for need in CSP_NEEDS:
+        if need not in rules:
+            problems.append("%s: the page safety list has no %s" % (f, need))
+    for d in ("default-src", "script-src", "connect-src"):
+        loose = [s for s in rules.get(d, []) if s in ("*", "https:", "http:", "data:", "blob:", "'unsafe-eval'")]
+        if loose:
+            problems.append("%s: the page safety list lets %s reach anywhere (%s)" % (f, d, " ".join(loose)))
 
 for p in problems:
     print("PROBLEM  " + p)
