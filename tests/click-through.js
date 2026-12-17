@@ -33,9 +33,9 @@ async function a11y(page) {
 }
 const PEOPLE = {
   assessor: { access: { "as-falcon": "write" }, name: "Test Assessor", email: "test@example.com" },
-  admin: { platformAdmin: true, access: { "as-falcon": "admin", "as-actualize": "admin", "as-vianteye": "admin" }, name: "Test Administrator", email: "test@mismo.org" },
+  admin: { platformAdmin: true, access: { "as-falcon": "admin", "as-actualize": "admin", "as-vianteye": "admin", "as-trex": "admin" }, name: "Test Administrator", email: "test@mismo.org" },
   /* a MISMO administrator on their own screen (View As chooser, Help, System Health), 22 Nov 2026 */
-  home: { platformAdmin: true, access: { "as-falcon": "admin", "as-actualize": "admin", "as-vianteye": "admin" }, name: "Test Administrator", email: "test@mismo.org" },
+  home: { platformAdmin: true, access: { "as-falcon": "admin", "as-actualize": "admin", "as-vianteye": "admin", "as-trex": "admin" }, name: "Test Administrator", email: "test@mismo.org" },
   /* the site's own View As (CN-096, Nov 28, 2026): an administrator viewing an assessor from the sign-in chip. The
      session is in the shared sign-in's place (localStorage), as session.js leaves it; the relay answers VIEW_ONLY. */
   siteview: { shared: true, viewAs: { by: "test@mismo.org" }, access: { "as-falcon": "staff" }, name: "Test Assessor", email: "test@example.com" }
