@@ -439,6 +439,10 @@ body.as-noshell .railscrim{display:none}
 .ptabs button b{font-size:11px;background:var(--surface-3);color:var(--ink-2);border-radius:3px;padding:1px 6px;margin-left:3px}
 .ptabs button.on{color:var(--ink);border-bottom-color:var(--sky)}
 .as-pb{padding:18px 20px 70px}
+.pv-cert-h{font-size:15px;margin:4px 0 10px;color:var(--ink)}.pv-cert-h span{color:var(--ink-3);font-weight:600;font-size:13px;margin-left:6px}
+.pbox{border:1px solid var(--border);border-radius:8px;padding:14px 16px;margin:0 0 16px;background:var(--surface-2)}
+.pbox b{display:block;font-size:14px;margin-top:4px}.pbox i{display:block;font-style:normal;font-size:12px;color:var(--ink-3);margin-top:4px}
+.pbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.pbtns a{text-decoration:none;display:inline-block}
 .nextbox{border-radius:8px;padding:14px 16px;margin:0 0 16px;background:rgba(224,168,60,.12);border:1px solid rgba(224,168,60,.45)}
 .nextbox b{display:block;font-size:17px;margin-top:3px;color:var(--ink)}
 .nextbox i{display:block;font-style:normal;font-size:12.5px;color:var(--ink-2);margin-top:3px}
@@ -742,6 +746,26 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     RemediationQueryOpen: [{ to: "RemediationSubmitted", t: "Answer MISMO's Question", n: "Goes back to MISMO's VP.", needs: "note" }],
     ScopeReviewAssessor: [{ to: "ScopeReviewVp", t: "Pass the Scope to MISMO's VP", n: "", needs: "note" }]
   };
+  /* AI Governance (Dec 17, 2026, Jonna): once the assessor has reviewed the company's submission she offers the
+     times she is free for an interview and presses Send - the company is emailed a link to pick one, and she sends
+     the calendar invitation. After the interview she records the outcome: approved, or follow-up needed. Either goes
+     to MISMO's VP as a preliminary result; his approval sends the Mark License Agreement, and the badge once it is
+     signed. */
+  var AIG_STEPS = {
+    ReviewScheduled: [{ to: "AwaitingDemoSelection", t: "Offer Interview Times", go: "Send to the Company",
+      n: "Once you have reviewed their submission, add the times you are free for the interview and press Send. The company is emailed a link to pick one of them (you and certifications@mismo.org are copied). When they have picked, send them the calendar invitation with the video link.",
+      needs: "times" }],
+    DemoScheduled: [
+      { to: "PrelimResultsSubmitted", t: "Interview Done: Approved",
+        n: "Goes to MISMO's VP for approval. Once approved, the company is sent the Mark License Agreement, and its badge as soon as it is signed.",
+        needs: "approve" },
+      { to: "PrelimResultsSubmitted", t: "Interview Done: Follow-Up Needed",
+        n: "Say what the company still needs to show or answer. It goes to MISMO's VP first; once agreed, the company is asked for it.",
+        needs: "followup" },
+      { to: "AwaitingDemoSelection", t: "Offer New Interview Times", go: "Send to the Company",
+        n: "If the interview has to move. The company is emailed a link to pick one of the new times.", needs: "times" }]
+  };
+  function stepsFor(e) { return (e && isAig(e) && AIG_STEPS.hasOwnProperty(e.state) ? AIG_STEPS[e.state] : STEPS[e && e.state]) || []; }
   var DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
   var mine = [];        /* the firms this account can see */
@@ -877,7 +901,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     current = firm;
     book = null;
     findings = {};
-    steps = null; answers = null; avail = null; availDraft = null; uploads = null;
+    steps = null; answers = null; avail = null; availDraft = null; uploads = null; aigPortals = null;
     shut();
     paint();
     return R.read(firm.key, "engagements/" + firm.slug + ".json")
@@ -895,8 +919,10 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     var k = current.key;
     function grab(p) { return R.readOr(k, p, null).then(function (r) { return r && r.data !== undefined ? r.data : r; })["catch"](function () { return null; }); }
     return Promise.all([grab("notify/assessment/moves.json"), grab("engagements/" + current.slug + "-inbox.json"),
-      grab("notify/assessment/availability.json"), grab("notify/assessment/uploads.json"), grab("documents/uploads.json")]).then(function (x) {
+      grab("notify/assessment/availability.json"), grab("notify/assessment/uploads.json"), grab("documents/uploads.json"),
+      grab("engagements/aigov2/db-aigov2-portals.json")]).then(function (x) {
       steps = x[0]; answers = x[1]; avail = x[2];
+      aigPortals = x[5] && x[5].docs ? x[5].docs : null;
       /* the record of uploads; an older documents/ copy is read too, in case one exists */
       var a = x[3] && x[3].entries ? x[3].entries : [], b = x[4] && x[4].entries ? x[4].entries : [];
       uploads = a.length || b.length ? { entries: b.concat(a) } : null;
@@ -936,6 +962,30 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
      MISMO sends its reminders, so nothing is the firm's yet. It comes to the firm when the company sends it to
      MISMO (Dec 17, 2026). */
   function portalFirst(e) { return e.program === "AI Governance" && e.state === "AwaitingArtifacts"; }
+  /* AI Governance in the same words, groups and order as MISMO's own view in the CMS, money left out (Dec 17, 2026,
+     Jonna: the firm's AI Governance reviews should look the same as Jonathan's). */
+  var PENDING = { Draft: "Pending Application", DocumentsRequested: "Pending Application Documents",
+    AgreementSent: "Pending Certification Agreement", AwaitingPayment: "Pending Certification Fee Payment",
+    AwaitingReviewSelection: "Waiting for Portal Access", AwaitingArtifacts: "Waiting for Their Submission",
+    AwaitingDemoSelection: "Waiting for Them to Pick an Interview Time", PrelimResultsSubmitted: "Waiting on MISMO's VP" };
+  var AIG_LABEL = { AwaitingReviewSelection: "Paid, Waiting for Portal Access", AwaitingArtifacts: "Pending Evidence from the Company",
+    ReviewScheduled: "Submission Sent: Your Review", AwaitingDemoSelection: "Interview Times Sent", DemoProposed: "Interview Time Proposed",
+    DemoScheduled: "Interview Booked", PrelimResultsSubmitted: "Outcome With MISMO's VP" };
+  var PREPAY = ["Draft", "DocumentsRequested", "AgreementSent", "AwaitingPayment"];
+  var aigPortals = null;   /* the firm's companies' AI Governance portals, as each stands (engagements/aigov2/) */
+  function isAig(e) { return e.program === "AI Governance"; }
+  function labelOf(e) { return (isAig(e) && AIG_LABEL[e.state]) || e.stateLabel || e.state || ""; }
+  function stepDays(e) {
+    if (e.stepSince) { var n = Math.floor((Date.now() - new Date(e.stepSince).getTime()) / 864e5); if (n >= 0) return n; }
+    return e.age != null ? e.age : null;
+  }
+  function stepDaysText(e) { var n = stepDays(e); return n == null ? "" : n + (n === 1 ? " day" : " days") + " at this step"; }
+  function fuLine(e) {
+    var l = e.lastFollowUp;
+    if (!l || !l.at) return isAig(e) ? "No follow-up yet" : "";
+    var d = String(l.at).slice(0, 10), n = Math.round((new Date(todayIso()) - new Date(d)) / 864e5);
+    return "Last follow-up " + day(d) + " (" + (n <= 0 ? "today" : n === 1 ? "yesterday" : n + " days ago") + ") · " + l.what;
+  }
   function isMine(e) { return !e.hold && !portalFirst(e) && (FIRM_CHASES.indexOf(e.state) >= 0 || !!(e.waiting && String(e.waiting).indexOf("Assessor") >= 0)); }
   /* Approved and with MISMO's licensing step (Mark License Agreement): nothing left for the firm, so it is off
      the board (22 Nov 2026, Jonna: once all that is left is signing the Mark License Agreement, it is not in the
@@ -1005,7 +1055,9 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     return '<span class="mono" style="background:' + MONO[h % MONO.length] + '">' + esc(t) + "</span>";
   }
   function nextStepText(e) {
-    var can = STEPS[e.state] || [];
+    var can = stepsFor(e);
+    if (isAig(e) && isMine(e) && e.state === "ReviewScheduled") return "Review their submission, then offer interview times";
+    if (isAig(e) && isMine(e) && e.state === "DemoScheduled") return "Hold the interview, then record the outcome";
     if (isMine(e) && FIRM_CHASES.indexOf(e.state) >= 0) return "Follow up with the company for the evidence; record The Artifacts Have Arrived once it is in";
     if (isMine(e) && can.length) return can.map(function (s) { return s.t; }).join(" or ");
     if (isMine(e)) return "Your move";
@@ -1014,7 +1066,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
   function waitingText(e) {
     if (e.hold) return "On hold" + (e.hold.until ? ", expected back " + day(e.hold.until) : "");
     if (isMine(e)) return "Your move";
-    if (portalFirst(e)) return "With the company: completing its portal (MISMO sends the reminders)";
+    if (isAig(e) && PENDING[e.state]) return PENDING[e.state];
     if (e.scriptOutstanding) return "Waiting on MISMO: certification script";
     var w = String(e.waiting || "");
     if (!w) return e.stateLabel || "";
@@ -1036,7 +1088,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     var a = new Date(+m[1], +m[2] - 1, +m[3]), t = new Date(); t.setHours(0, 0, 0, 0);
     return Math.round((a - t) / 864e5);
   }
-  function whenWords(n) { return n == null ? "" : n === 0 ? "Today" : n === 1 ? "Tomorrow" : n > 1 ? "In " + n + " days" : -n + " days ago"; }
+  function whenWords(n) { return n == null ? "" : n === 0 ? "Today" : n === 1 ? "Tomorrow" : n > 1 ? "In " + n + " days" : n === -1 ? "Yesterday" : -n + " days ago"; }
 
   /* Who is where, worked out once per paint. */
   function sortAZ(a, b) { return String(a.org).localeCompare(String(b.org)) || String(a.program).localeCompare(String(b.program)); }
@@ -1099,7 +1151,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
           stepper(e).replace('class="jstep"', 'class="jstep mini"') +
           '<span class="mv-do"><span class="mv-k">Next step</span><b>' + esc(nextStepText(e) || e.stateLabel || "") + "</b></span>" +
           '<span class="mv-foot">' + (e.demoOn ? '<span class="tag cal">' + esc(day(e.demoOn)) + (/T\d/.test(String(e.demoOn)) ? "" : "") + "</span>" : "") +
-            '<span class="tag">' + esc(e.stateLabel || e.state || "") + "</span>" +
+            '<span class="tag">' + esc(labelOf(e)) + "</span>" +
             '<span class="mv-go">Open<svg viewBox="0 0 16 16"><use href="#ico-chev"/></svg></span></span>' +
           "</button>";
       }).join("") + "</div>";
@@ -1108,6 +1160,27 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         "sends its evidence, or MISMO asks you something.</div>";
     }
     out += "</section>";
+
+    /* AI Governance by where it stands, as MISMO's own view shows it (Dec 17, 2026). One sent to MISMO is in Your Next
+       Moves above. */
+    var aig = B.shown.filter(isAig);
+    if (aig.length) {
+      var aPend = aig.filter(function (e) { return e.state === "AwaitingReviewSelection"; });
+      var aIn = aig.filter(function (e) { return e.state === "AwaitingArtifacts"; });
+      var aPre = aig.filter(function (e) { return PREPAY.indexOf(e.state) >= 0; });
+      var agrp = function (key, title, sub, rows) {
+        if (!rows.length) return "";
+        return '<div class="grp"><div class="grp-h ' + key + '"><b>' + esc(title) + "</b><span>" + rows.length + "</span><i>" + esc(sub) +
+          '</i></div><div class="ers">' + rows.slice().sort(sortAZ).map(engRow).join("") + "</div></div>";
+      };
+      out += '<section class="ov-sec"><div class="ov-h"><h2>Engagements by Certification</h2><p>Every open AI Governance engagement assigned to ' +
+        esc(book.firm || "you") + ", by where it stands. Select one to open the record.</p></div>" +
+        '<div class="pv-cert"><h3 class="pv-cert-h">AI Governance <span>' + aig.length + "</span></h3>" +
+        agrp("coming", "Pending Portal Access", "Paid and ready. Waiting for MISMO to send portal access.", aPend) +
+        agrp("queue", "In the Portal", "Portal open: the company is answering and adding its documents.", aIn) +
+        agrp("coming", "Waiting on Documents or Payment", "Still applying: the agreement, the application or the payment is outstanding.", aPre) +
+        "</div></section>";
+    }
 
     /* The journey, with this firm's engagements counted at each stop */
     var counts = JOURNEY.map(function () { return { n: 0, mine: 0 }; });
@@ -1143,10 +1216,10 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       mono(e.org) +
       '<span class="er-id"><b>' + esc(e.org || "") + "</b><i>" + esc(e.product || e.program || "") + "</i></span>" +
       '<span class="er-pg"><span class="tag">' + esc(e.program || "") + '</span><span class="tag soft">' + esc(kindLabel(e)) + "</span></span>" +
-      '<span class="er-jr">' + journeyBar(e) + "<i>" + esc(JOURNEY[stopOf(e)].t) + " · " + esc(e.stateLabel || "") + "</i></span>" +
+      '<span class="er-jr">' + journeyBar(e) + "<i>" + esc(JOURNEY[stopOf(e)].t) + " · " + esc(labelOf(e)) + "</i></span>" +
       '<span class="er-st' + (mine ? " you" : e.scriptOutstanding ? " bad" : "") + '"><b>' + esc(mine ? (nextStepText(e) || "Your move") : waitingText(e)) + "</b>" +
-        "<i>" + (d ? esc(day(e.demoOn)) + " · " + esc(whenWords(daysUntil(d))) : e.age != null ? esc(e.age) + " days at this step" : "") +
-        (n ? " · " + n + " finding" + (n === 1 ? "" : "s") : "") + "</i></span>" +
+        "<i>" + (d ? esc(day(e.demoOn)) + " · " + esc(whenWords(daysUntil(d))) : esc(stepDaysText(e))) +
+        (n ? " · " + n + " finding" + (n === 1 ? "" : "s") : "") + "</i>" + (!mine && fuLine(e) ? "<i>" + esc(fuLine(e)) + "</i>" : "") + "</span>" +
       '<span class="er-go"><svg viewBox="0 0 16 16"><use href="#ico-chev"/></svg></span>' +
     "</button>";
   }
@@ -1364,18 +1437,20 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         '<div class="as-v' + (v == null ? " none" : "") + '">' +
         esc(v == null ? "Not recorded" : v) + "</div></div>");
     }
-    add("Where It Stands", e.stateLabel || e.state);
+    add("Where It Stands", labelOf(e));
     add("Phase", e.phase);
     add("Waiting On", e.hold ? "Nobody while it is on hold" : e.waiting === "Assessor" ? "You" : e.waiting);
-    add("Days in This State", e.age == null ? null : e.age);
+    add("Days in This State", stepDays(e));
     add("Program", e.program);
     add("Product", e.product);
     add("Kind", e.kind === "renewal"
       ? ("Renewal" + (e.renewalNumber ? " " + e.renewalNumber : ""))
       : (e.kind === "initial" ? "First certification" : e.kind));
     add("Your Fee", money(e.assessorFee));
-    add("Demonstration", day(e.demoOn));
+    add(isAig(e) ? "Interview" : "Demonstration", day(e.demoOn));
     var cs = e.certificationScript || {};
+    /* AI Governance is reviewed on its own review page, not scored against a certification script */
+    if (isAig(e)) return '<div class="as-grid">' + bits.join("") + "</div>";
     add("Certification Script", cs.sent
       ? (cs.file ? "Ready below \u2014 prepared " + (day(cs.sentOn) || "") : "Sent " + (day(cs.sentOn) || ""))
       : (e.scriptOutstanding ? "Not sent yet \u2014 this cannot start" : null));
@@ -1673,7 +1748,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
      say all findings were remediated - the step is on Overview, and the stage reads "With the company".
      Both tabs now say what can be recorded next, with a button to it. */
   function stepHint(e, onDocs) {
-    var can = STEPS[e.state] || [];
+    var can = stepsFor(e);
     if (!can.length || !canEditFirm() || e.hold || e.done || isMine(e) && !onDocs) return "";
     var names = can.map(function (st) { return "\u201c" + st.t + "\u201d"; }).join(" or ");
     return '<div class="nextbox" style="margin:0 0 14px"><span class="mv-k">When you are ready</span><b>Record ' + esc(names) + "</b>" +
@@ -1882,6 +1957,8 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     if (x && x.kind === "note") return "Progress Note";
     if (x && x.kind === "hold") return "Put on Hold";
     if (x && x.kind === "resume") return "Ready to Resume";
+    if (x && x.program === "AI Governance" && to === "PrelimResultsSubmitted") return x.findings ? "Interview Done: Follow-Up Needed" : "Interview Done: Approved";
+    if (x && x.program === "AI Governance" && to === "AwaitingDemoSelection") return x.from === "DemoScheduled" ? "Offer New Interview Times" : "Offer Interview Times";
     for (var k in STEPS) for (var i = 0; i < STEPS[k].length; i++) if (STEPS[k][i].to === to) return STEPS[k][i].t;
     return to;
   }
@@ -2007,7 +2084,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
         "You can record the next one once it has arrived.</p>";
     }
     if (e.hold) return out + holdBox(e);
-    var can = STEPS[e.state] || [];
+    var can = stepsFor(e);
     if (can.length && !canEditFirm()) {
       return out + '<p class="psub" style="margin:8px 0 0">Next from the assessor: ' +
         esc(can.map(function (st) { return st.t; }).join(" or ")) + ".</p>" + VIEW_NOTE;
@@ -2033,18 +2110,27 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
           '<label style="text-transform:none;letter-spacing:0;font-family:var(--display);font-size:13px;display:inline-flex;gap:6px">' +
           '<input type="radio" name="sr-' + id + '" value="yes"> Findings</label></div>';
       }
+      if (st.needs === "times") {
+        f += '<div class="as-f"><label>Times you are free (Eastern)</label>' + [0, 1, 2, 3, 4].map(function (k) {
+          return '<div style="display:flex;gap:10px;flex-wrap:wrap;margin:0 0 6px"><input type="date" id="td-' + id + "-" + k + '" aria-label="Date ' + (k + 1) + '">' +
+            '<input type="time" id="tt-' + id + "-" + k + '" aria-label="Time ' + (k + 1) + '"></div>';
+        }).join("") + '<p class="psub" style="margin:2px 0 0">Fill in as many as you like; empty lines are left out.</p></div>' +
+          '<div class="as-f"><label for="tl-' + id + '">Length</label><select id="tl-' + id + '">' +
+          [30, 45, 60, 90].map(function (m) { return '<option value="' + m + '"' + (m === 60 ? " selected" : "") + ">" + m + " minutes</option>"; }).join("") + "</select></div>";
+      }
       if (st.needs !== "date") {
-        f += '<div class="as-f"><label for="sn-' + id + '">' + (st.needs === "result" ? "Summary for MISMO" : st.needs === "optional" ? "Note (optional)" : "Note") + "</label>" +
+        f += '<div class="as-f"><label for="sn-' + id + '">' + (st.needs === "result" || st.needs === "approve" ? "Summary for MISMO" : st.needs === "followup" ? "What the company still needs to show or answer" :
+          st.needs === "optional" || st.needs === "times" ? "Note for MISMO (optional)" : "Note") + "</label>" +
           '<textarea id="sn-' + id + '" style="min-height:70px"></textarea></div>';
       }
-      return f + '<button class="as-go" type="button" data-step="' + id + '">Record This Step</button>' +
+      return f + '<button class="as-go" type="button" data-step="' + id + '">' + esc(st.go || "Record This Step") + "</button>" +
         '<span class="as-say" id="ss-' + id + '"></span></div>';
     }).join("");
   }
   function recordStep(id) {
     var parts = String(id).split("-"), i = +parts.pop(), row = parts.join("-");
     var e = byRow(row); if (!e) return;
-    var st = (STEPS[e.state] || [])[i]; if (!st) return;
+    var st = stepsFor(e)[i]; if (!st) return;
     var say = el("ss-" + id), btn = document.querySelector('[data-step="' + id + '"]');
     function bad(m) { say.className = "as-say bad"; say.textContent = m; }
     var note = el("sn-" + id) ? el("sn-" + id).value.trim() : "";
@@ -2062,6 +2148,21 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       if (!note) return bad("Write a short summary for MISMO.");
     }
     if (st.needs === "note" && !note) return bad("Write a short note.");
+    if (st.needs === "times") {
+      var tz = [], today = todayIso();
+      for (var k = 0; k < 5; k++) {
+        var dv = el("td-" + id + "-" + k) ? el("td-" + id + "-" + k).value : "", tv = el("tt-" + id + "-" + k) ? el("tt-" + id + "-" + k).value : "";
+        if (!dv && !tv) continue;
+        if (!dv || !tv) return bad("Line " + (k + 1) + " needs both a date and a time.");
+        if (dv <= today) return bad("Line " + (k + 1) + " is not after today.");
+        tz.push(dv + "T" + tv.slice(0, 5));
+      }
+      if (!tz.length) return bad("Add at least one time you are free.");
+      entry.interviewTimes = tz.sort();
+      entry.interviewMins = +(el("tl-" + id) ? el("tl-" + id).value : 60) || 60;
+    }
+    if (st.needs === "approve") { entry.findings = false; if (!note) return bad("Write a short summary for MISMO."); }
+    if (st.needs === "followup") { entry.findings = true; if (!note) return bad("Say what the company still needs to show or answer."); }
     var s = R.session() || {};
     entry.by = s.name || s.email || ""; entry.email = s.email || "";
     if (btn) btn.disabled = true;
@@ -2071,7 +2172,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       var d = doc && doc.entries ? doc : fresh;
       d.entries = (d.entries || []).concat([entry]);
       return d;
-    }, stepLabel(st.to) + " - " + (e.org || ""), fresh, 3)).then(function () {
+    }, st.t + " - " + (e.org || ""), fresh, 3)).then(function () {
       steps = steps && steps.entries ? steps : { entries: [] };
       steps.entries = steps.entries.concat([entry]);
       openSecs.steps = true;
@@ -2082,6 +2183,23 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
   /* One engagement at a time, in the panel on the right. Its parts are tabs rather than folded
      sections, so each one is its own page: Overview (where it stands and your next step), Documents,
      the Questionnaire, Earlier Certifications and Findings. */
+  /* The company's own AI Governance portal (Dec 17, 2026): where it stands, See Their Work So Far (read only until
+     they send it) and, once sent, Open the Review - the AI Governance review page, opened as this firm. */
+  function portalBox(e) {
+    if (!isAig(e)) return "";
+    var w = aigPortals ? aigPortals[String(e.row)] : null;
+    var base = "/cms/ai-governance-v2.html?row=" + encodeURIComponent(e.row) + "&as=" + encodeURIComponent((current && current.slug) || "");
+    var said = !w ? (PREPAY.indexOf(e.state) >= 0 || e.state === "AwaitingReviewSelection"
+        ? "Not open yet. MISMO opens the company's portal once it has signed and paid." : "Nothing saved in the portal yet.")
+      : w.submittedAt ? "Sent to MISMO " + day(String(w.submittedAt).slice(0, 10)) + "."
+      : "Working on it. Last saved " + (day(String(w.savedAt || "").slice(0, 10)) || "") + (w.savedBy ? " by " + w.savedBy : "") + ". Not sent to MISMO yet.";
+    var d = w && w.draft ? w.draft : {}, nu = (d.ucs || []).length, nd = (d.docs || []).filter(function (x) { return x && x.file; }).length;
+    return '<div class="pbox"><span class="mv-k">The Company Portal</span><b>' + esc(said) + "</b>" +
+      (w ? "<i>" + nu + (nu === 1 ? " use case" : " use cases") + " · " + nd + (nd === 1 ? " document" : " documents") + "</i>" +
+        '<div class="pbtns"><a class="as-go' + (w.submittedAt ? " ghost" : "") + '" href="' + esc(base) + '" target="_blank" rel="noopener">See Their Work So Far</a>' +
+        (w.submittedAt ? '<a class="as-go" href="' + esc(base + "#assessor") + '" target="_blank" rel="noopener">Open the Review</a>' : "") + "</div>" : "") +
+      "</div>";
+  }
   var ptab = "overview";
   function drawPanel() {
     var p = el("as-panel");
@@ -2101,9 +2219,10 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       stepper(e) +
       (isMine(e) ? '<div class="nextbox"><span class="mv-k">Your next step</span><b>' + esc(nextStepText(e) || "Your move") + "</b>" +
         (e.demoOn ? "<i>" + esc(day(e.demoOn)) + " · " + esc(whenWords(daysUntil(demoDay(e)))) + "</i>" : "") + "</div>" :
-        '<div class="nextbox calmbox"><span class="mv-k">Where it is</span><b>' + esc(waitingText(e)) + "</b><i>" + esc(e.stateLabel || "") +
-        (e.age != null ? " · " + esc(e.age) + " days at this step" : "") + "</i></div>" + stepHint(e, false)) +
-      sec("steps", "Update This Engagement", null, stepsBody(e), true) +
+        '<div class="nextbox calmbox"><span class="mv-k">Where it is</span><b>' + esc(waitingText(e)) + "</b><i>" + esc(labelOf(e)) +
+        (stepDaysText(e) ? " · " + esc(stepDaysText(e)) : "") + "</i>" + (fuLine(e) ? "<i>" + esc(fuLine(e)) + "</i>" : "") + "</div>" + stepHint(e, false)) +
+      portalBox(e) +
+      (isAig(e) && !isMine(e) && !stepsOf(e.row).length ? "" : sec("steps", "Update This Engagement", null, stepsBody(e), true)) +
       sec("facts", "The Details", null, facts(e), true);
     p.innerHTML =
       '<div class="as-ph">' + mono(e.org) + '<div><h3>' + esc(e.org || "") + "</h3>" +
