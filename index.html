@@ -932,7 +932,11 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
   /* Waiting on the company's evidence is still the firm's to chase (22 Nov 2026, Jonna: the firm needs to keep
      on top of the follow-up), so it counts as theirs. */
   var FIRM_CHASES = ["AwaitingArtifacts"];
-  function isMine(e) { return !e.hold && (FIRM_CHASES.indexOf(e.state) >= 0 || !!(e.waiting && String(e.waiting).indexOf("Assessor") >= 0)); }
+  /* AI Governance has no demonstration: at Awaiting Artifacts the company is still completing its own portal and
+     MISMO sends its reminders, so nothing is the firm's yet. It comes to the firm when the company sends it to
+     MISMO (Dec 17, 2026). */
+  function portalFirst(e) { return e.program === "AI Governance" && e.state === "AwaitingArtifacts"; }
+  function isMine(e) { return !e.hold && !portalFirst(e) && (FIRM_CHASES.indexOf(e.state) >= 0 || !!(e.waiting && String(e.waiting).indexOf("Assessor") >= 0)); }
   /* Approved and with MISMO's licensing step (Mark License Agreement): nothing left for the firm, so it is off
      the board (22 Nov 2026, Jonna: once all that is left is signing the Mark License Agreement, it is not in the
      firm's queue). Invoicing for it is done in Service Orders. */
@@ -950,7 +954,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     "RemediationOpen", "RemediationEscalated", "RemediationSubmitted", "RemediationQueryOpen",
     "AppealOpen", "ScopeReviewVp", "ScopeReviewCompany", "ApprovedPendingLicense", "LicenseSent"];
   function worked(e) {
-    return WORKED.indexOf(e.state) >= 0 || !!e.done || !!(e.prelim && e.prelim.scored) || countFindings(e.row) > 0;
+    return (WORKED.indexOf(e.state) >= 0 && !portalFirst(e)) || !!e.done || !!(e.prelim && e.prelim.scored) || countFindings(e.row) > 0;
   }
 
   function em(n, late) { return "<em" + (late ? ' class="hl-late"' : "") + ">" + n + "</em>"; }
@@ -1010,6 +1014,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
   function waitingText(e) {
     if (e.hold) return "On hold" + (e.hold.until ? ", expected back " + day(e.hold.until) : "");
     if (isMine(e)) return "Your move";
+    if (portalFirst(e)) return "With the company: completing its portal (MISMO sends the reminders)";
     if (e.scriptOutstanding) return "Waiting on MISMO: certification script";
     var w = String(e.waiting || "");
     if (!w) return e.stateLabel || "";

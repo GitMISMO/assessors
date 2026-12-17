@@ -4,6 +4,7 @@ One line for each change people would notice, newest first. Add a line here with
 
 ## December 2026
 
+- **Dec 17:** An AI Governance company still completing its own portal is Coming to You ("With the company: completing its portal"), not With You: there is nothing for the firm to chase, since MISMO sends the reminders. It becomes the firm's when the company sends it.
 - **Dec 17:** A fourth assessor firm, TReX (Tidgewell Results eXperience), has its own portal for AI Governance: its people sign in with the `as-trex` key, and MISMO can open it from View As.
 - **Dec 6:** Easier to read: grey and amber text is darker in the light theme, grey text lighter in the dark theme, the View As bar's labels and the file-type badges have more contrast, and the two wide Help tables can be scrolled with the keyboard on a phone. The automatic checks now scan every screen for accessibility problems and fail if they find one.
 - **Dec 6:** A script error on an assessor's screen is now noted in the firm's own records (once a day per error, with no name) and reaches the CMS's morning health check, so the Failure Watcher sees it. Nothing changes on screen; nothing is noted in View As.
