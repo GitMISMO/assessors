@@ -670,7 +670,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
 
 <!-- Where the relay lives. relay.js reads window.RELAY; without it every call
      goes to a relative URL and nothing can sign in. Copied from Service Orders. -->
-<script>window.RELAY={"base": "https://rgvdi67cg27o5kcmiytcqbqnrm0hmztx.lambda-url.us-east-1.on.aws", "projects": ["as-falcon", "as-actualize", "as-vianteye"], "slugs": {"as-falcon": "falcon", "as-actualize": "actualize", "as-vianteye": "vianteye"}, "lite": [], "note": "base is the relay's Lambda function URL. projects is every key this page may sign in against, tried in turn: the three assessor firms. (Until 25 Oct 2026 this held the Service Orders keys, copied with relay.js, so an account with only an assessor key could not sign in.)"};</script>
+<script>window.RELAY={"base": "https://rgvdi67cg27o5kcmiytcqbqnrm0hmztx.lambda-url.us-east-1.on.aws", "projects": ["as-falcon", "as-actualize", "as-vianteye", "as-trex"], "slugs": {"as-falcon": "falcon", "as-actualize": "actualize", "as-vianteye": "vianteye", "as-trex": "trex"}, "lite": [], "note": "base is the relay's Lambda function URL. projects is every key this page may sign in against, tried in turn: the four assessor firms. (Until 25 Oct 2026 this held the Service Orders keys, copied with relay.js, so an account with only an assessor key could not sign in.)"};</script>
 <script src="relay-limit.js"></script>  <!-- waits out GitHub's hourly limit (CN-117) -->
 <script src="relay.js"></script>
 <script>
@@ -702,13 +702,14 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
      is locked in start() and refuses every save itself, before any request is sent. */
   var R = window.MISMO_RELAY;
 
-  /* The three firms with a portal. A person sees a firm only if their account
+  /* The firms with a portal. A person sees a firm only if their account
      holds that firm's key - the list here just says which keys mean "assessor".
      The firm's proper name comes out of its own file, never typed in here. */
   var FIRMS = [
     { key: "as-falcon",    slug: "falcon" },
     { key: "as-actualize", slug: "actualize" },
-    { key: "as-vianteye",  slug: "vianteye" }
+    { key: "as-vianteye",  slug: "vianteye" },
+    { key: "as-trex",      slug: "trex" }
   ];
 
   var OUTCOMES = [
@@ -860,7 +861,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
 
   /* May this person record steps, findings and availability for the firm on screen? Edit
      (staff) or admin access to that firm's key, or a MISMO platform administrator. Someone given
-     View - MISMO's VP, say, watching all three firms - sees everything and records nothing: a
+     View - MISMO's VP, say, watching all the firms - sees everything and records nothing: a
      step recorded here is real, it moves the certification and sends the next email. */
   function canEditFirm() {
     if (VIEWAS) return true;   /* drawn as the firm's own assessors see it; relay.js is locked, so nothing saves (start) */
@@ -2162,7 +2163,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     return '<div class="pg-h"><div><h1>View As</h1><p>See a firm’s own screen, drawn from its real records, exactly as its assessors see it. ' +
       "<b>Nothing you press while you are in it saves anything.</b></p></div></div>" +
       '<div class="vas">' + FIRMS.map(function (f) {
-        var nm = { falcon: "Falcon Capital Advisors", actualize: "Actualize Consulting", vianteye: "Viant Eye" }[f.slug] || f.slug;
+        var nm = { falcon: "Falcon Capital Advisors", actualize: "Actualize Consulting", vianteye: "Viant Eye", trex: "Tidgewell Results eXperience" }[f.slug] || f.slug;
         return '<a class="va-card" href="?viewas=' + esc(f.slug) + '">' + mono(nm) + "<b>" + esc(nm) +
           "</b><span>Open Their Screen \u2192</span></a>";
       }).join("") + "</div>";

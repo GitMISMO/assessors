@@ -1,6 +1,6 @@
 # MISMO Assessor Portal
 
-The page served at **https://resources.mismo.org/assessors/**. Each assessor firm (Falcon, Actualize, Viant Eye) signs in
+The page served at **https://resources.mismo.org/assessors/**. Each assessor firm (Falcon, Actualize, Viant Eye, TReX) signs in
 and sees only its own engagements: the companies it is assessing, their questionnaire answers and documents, the
 certification script, its schedule, and the steps it records. MISMO administrators see any firm's screen read-only
 through **View As** (opened from the CMS, "Assessor Portal" firm cards).
@@ -58,7 +58,7 @@ the list in the same change. In browser tests use `page.evaluate` in a loop, not
 
 - `index.html`: the whole portal (layout, styles in `portal.css`, and the application script).
 - `relay.js`: signing in and reading/saving through the relay (`window.RELAY` in `index.html` lists the only keys it
-  may use: `as-falcon`, `as-actualize`, `as-vianteye`).
+  may use: `as-falcon`, `as-actualize`, `as-vianteye`, `as-trex`).
 - `relay-limit.js` (CN-117, Nov 29, 2026; loaded before `relay.js`): GitHub's hourly limit. Every MISMO app shares the
   relay's one GitHub account and its 5,000 calls an hour. A rate-limit answer (429, `RATE_LIMITED`, or "rate limit
   exceeded") pauses all relay reads for 5 minutes or until the reset time given; a save that hits it is kept, a quiet line
