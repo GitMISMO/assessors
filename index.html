@@ -765,7 +765,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       { to: "AwaitingDemoSelection", t: "Offer New Interview Times", go: "Send to the Company",
         n: "If the interview has to move. The company is emailed a link to pick one of the new times.", needs: "times" }]
   };
-  function stepsFor(e) { return (e && isAig(e) && AIG_STEPS.hasOwnProperty(e.state) ? AIG_STEPS[e.state] : STEPS[e && e.state]) || []; }
+  function stepsFor(e) { return (e && isAig(e) ? AIG_STEPS[e.state] : STEPS[e && e.state]) || []; }
   var DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
   var mine = [];        /* the firms this account can see */
