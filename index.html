@@ -765,7 +765,12 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       { to: "AwaitingDemoSelection", t: "Offer New Interview Times", go: "Send to the Company",
         n: "If the interview has to move. The company is emailed a link to pick one of the new times.", needs: "times" }]
   };
-  function stepsFor(e) { return (e && isAig(e) ? AIG_STEPS[e.state] : STEPS[e && e.state]) || []; }
+  function interviewWords(t) { return String(t || "").replace(/Demonstration/g, "Interview").replace(/demonstration/g, "interview"); }
+  function stepsFor(e) {
+    var l = (e && isAig(e) ? AIG_STEPS[e.state] : STEPS[e && e.state]) || [];
+    /* Product has an interview, not a demonstration (Dec 17, 2026) */
+    return e && e.program === "Product" ? l.map(function (x) { return Object.assign({}, x, { t: interviewWords(x.t), n: interviewWords(x.n) }); }) : l;
+  }
   var DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
   var mine = [];        /* the firms this account can see */
@@ -1959,7 +1964,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
     if (x && x.kind === "resume") return "Ready to Resume";
     if (x && x.program === "AI Governance" && to === "PrelimResultsSubmitted") return x.findings ? "Interview Done: Follow-Up Needed" : "Interview Done: Approved";
     if (x && x.program === "AI Governance" && to === "AwaitingDemoSelection") return x.from === "DemoScheduled" ? "Offer New Interview Times" : "Offer Interview Times";
-    for (var k in STEPS) for (var i = 0; i < STEPS[k].length; i++) if (STEPS[k][i].to === to) return STEPS[k][i].t;
+    for (var k in STEPS) for (var i = 0; i < STEPS[k].length; i++) if (STEPS[k][i].to === to) return x && x.program === "Product" ? interviewWords(STEPS[k][i].t) : STEPS[k][i].t;
     return to;
   }
   /* A progress note (27 Oct 2026): for work that is going on without a stage changing -
@@ -2448,44 +2453,86 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
   }
 
   /* ---- help --------------------------------------------------------------- */
-  function paneHelp() {
-    return '<h2 class="as-h2">Help</h2>' +
-      '<p class="as-lede">How a MISMO certification runs from your side of it, and how to do ' +
-      "each part of it in this portal. This is the system and the process, not the assessment " +
-      "method - what to look for in a demonstration is MISMO's certification script, which " +
-      "arrives with the engagement.</p>" +
-      '<div class="as-help">' +
+  /* AI Governance, step by step, for a firm that assesses it (Dec 17, 2026, Jonna: does her help outline her steps?).
+     It comes first for such a firm; the rest of Help is the eMortgage process. */
+  function aigHelp() {
+    if (!helpFor(["AI Governance"])) return "";
+    return "<h3>AI Governance: Your Steps</h3>" +
+      "<p>AI Governance has no demonstration and no certification script. The company completes its own AI Governance " +
+      "portal; you review what it sends, hold an interview, and record the outcome. MISMO sends every email to the " +
+      "company, and every step below is on the engagement's <b>Overview</b> tab.</p>" +
+      "<table tabindex=\"0\" aria-label=\"AI Governance steps\"><thead><tr><th>Step</th><th>Who Moves</th><th>What Happens</th></tr></thead><tbody>" +
+      "<tr><td>Application and payment</td><td>Company and MISMO</td><td>The company applies, signs and pays. It shows " +
+      "under <b>Waiting on Documents or Payment</b>. Nothing for you to do yet.</td></tr>" +
+      "<tr><td>In the portal</td><td>Company</td><td>MISMO opens the company's portal and sends the reminders. The " +
+      "company answers and adds its documents. It shows under <b>In the Portal</b>; open it and use <b>See Their Work So " +
+      "Far</b> to read what they have done so far (read only).</td></tr>" +
+      "<tr><td>Your review</td><td>You</td><td>When the company presses Send to MISMO you get an email with the link, and " +
+      "it moves to <b>Your Next Moves</b>. Open it and use <b>Open the Review</b> to record your decision for each control " +
+      "area. It saves as you go and reaches MISMO within the hour.</td></tr>" +
+      "<tr><td>Offer interview times</td><td>You</td><td>Under <b>Update This Engagement</b>, use <b>Offer Interview " +
+      "Times</b>: add the dates and times you are free (Eastern), choose the length, and press <b>Send to the " +
+      "Company</b>. Within half an hour the company is emailed a link to pick one of your times; you and " +
+      "certifications@mismo.org are copied.</td></tr>" +
+      "<tr><td>The company picks a time</td><td>Company</td><td>Everyone gets an email that the interview is booked, with " +
+      "the attendees. <b>You then send the calendar invitation and video link.</b> If none of your times works, the " +
+      "company replies all and you offer others with <b>Offer New Interview Times</b>.</td></tr>" +
+      "<tr><td>The interview</td><td>You</td><td>After it, record the outcome under <b>Update This Engagement</b>: " +
+      "<b>Interview Done: Approved</b> with a short summary, or <b>Interview Done: Follow-Up Needed</b> saying what the " +
+      "company still needs to show or answer.</td></tr>" +
+      "<tr><td>MISMO's decision</td><td>MISMO</td><td>Your outcome goes to MISMO's VP. Nothing you record is shown to the " +
+      "company before he approves it. A follow-up goes to the company once he agrees.</td></tr>" +
+      "<tr><td>Mark License and badge</td><td>MISMO and company</td><td>Once approved, the company is sent the Mark " +
+      "License Agreement, and its AI Governance badge goes automatically as soon as it is signed. Your engagement is " +
+      "done.</td></tr>" +
+      "</tbody></table>" +
+      '<div class="as-box"><p><b>Your Schedule is not used for AI Governance.</b> You offer interview times on each ' +
+      "engagement instead, so the company only ever sees the times you chose for it.</p></div>";
+  }
 
-      "<h3>What This Portal Is</h3>" +
-      "<p>Your firm's own engagements, the material to assess them against, your schedule, and the place to record " +
-      "each step and what you find. Everything here is for your firm only.</p>" +
-      "<p>The browser's <b>Back</b> button goes to the last page you were on and closes an open panel first; it never " +
-      "undoes a change.</p>" +
-      "<p>Now and then a save has to wait a few minutes. A line at the foot of the screen says your change will save in a " +
-      "few minutes. Keep the page open: the change is kept and saves by itself.</p>" +
-      "<p>MISMO administrators can see a firm's screen through <b>View As</b>: a firm from this portal's own menu, or a " +
-      "person from View As on the MISMO sign-in (the name in the top corner of any MISMO tool). Both are read-only: " +
-      "a bar along the top says so, and nothing pressed while it is on saves or uploads anything.</p>" +
-
-      "<h3>The Tabs</h3>" +
-      "<ul>" +
-      "<li><b>Overview</b> - what needs you now, your next demonstrations, and the certification journey with your " +
-      "engagements counted at each stop.</li>" +
-      "<li><b>Engagements</b> - every engagement A to Z, grouped into With You, In Your Queue and Coming to You. The bar " +
-      "on each row is how far along the journey it is; amber means the next move is yours.</li>" +
-      "<li><b>Your Schedule</b> - booked demonstrations, and the weekly times companies can book with you.</li>" +
-      "<li><b>Findings</b> - everything your firm has recorded, newest first.</li>" +
-      "</ul>" +
-      "<p>Open an engagement and it has its own tabs: <b>Overview</b> (where it stands and your next step), " +
-      "<b>Documents</b> (this renewal's documents with an upload box, then every earlier cycle), <b>Questionnaire</b>, " +
-      "<b>Earlier Certifications</b> and <b>Findings</b>.</p>" +
-
-      "<h3>Documents</h3>" +
-      "<p>Each engagement's documents are kept by cycle: the cycle you are assessing first, then the earlier ones, " +
-      "newest first. Drop files on <b>This Renewal</b> (or use Choose Files) and they go straight into that renewal's " +
-      "folder in MISMO's certification library. Large demo recordings are fine: anything over 70 MB goes up in parts, with the progress shown, so keep the page open until it says the file is in. There is no need to send anything through Teams.</p>" +
-
-      "<h3>The Order a Certification Runs In</h3>" +
+  /* Help is the firm's own programs only (Dec 17, 2026, Jonna: only Falcon assesses eMortgage; Actualize needs
+     Product and AI Governance, TReX AI Governance). With no firm open (MISMO on its own screen) it shows all of them. */
+  var EMORTGAGE = ["RON", "eClosing", "eVault"];
+  function firmProgs() {
+    if (!book || book.error) return null;
+    var p = (book.programs || []).slice();
+    (book.engagements || []).forEach(function (e) { if (e.program && p.indexOf(e.program) < 0) p.push(e.program); });
+    return p;
+  }
+  function helpFor(list) { var p = firmProgs(); return !p || list.some(function (x) { return p.indexOf(x) >= 0; }); }
+  function productHelp() {
+    if (!helpFor(["Product"])) return "";
+    return "<h3>Product: Your Steps</h3>" +
+      "<p>A Product certification is assessed against MISMO's Certification Road Map rather than a questionnaire, " +
+      "with an interview in place of a demonstration. Every step below is on the engagement's <b>Overview</b> tab, under " +
+      "<b>Update This Engagement</b>.</p>" +
+      "<table tabindex=\"0\" aria-label=\"Product steps\"><thead><tr><th>Step</th><th>Who Moves</th><th>What Happens</th></tr></thead><tbody>" +
+      "<tr><td>Application and payment</td><td>Company and MISMO</td><td>The company applies, signs the application " +
+      "agreement and pays. It is Coming to You until then.</td></tr>" +
+      "<tr><td>Booking the interview</td><td>Company, then you</td><td>Once paid, the company's welcome email links to a " +
+      "private booking page with the open times from <b>Your Schedule</b>. It picks one and names who is coming; you get " +
+      "the confirmation and <b>send the calendar invitation and video link</b>. If your firm has no times saved, the " +
+      "company offers up to three and you confirm one with <b>Confirm the Date</b>.</td></tr>" +
+      "<tr><td>The interview</td><td>You</td><td>Hold it, then record <b>The Interview Is Done</b>, saying which " +
+      "specification and data artifacts you have asked the company for. If the time no longer works, use <b>It Needs a " +
+      "New Date</b>.</td></tr>" +
+      "<tr><td>Artifacts</td><td>Company</td><td>The company sends what you asked for. Record <b>The Artifacts Have " +
+      "Arrived</b> and your review starts.</td></tr>" +
+      "<tr><td>Your result</td><td>You</td><td>Record what you find on the <b>Findings</b> tab, then <b>Submit the " +
+      "Preliminary Result</b> (No findings or Findings) with a summary.</td></tr>" +
+      "<tr><td>MISMO's decision</td><td>MISMO</td><td>MISMO's VP approves the result or asks you a question. Findings are " +
+      "never shown to the company before that approval.</td></tr>" +
+      "<tr><td>Remediation</td><td>Company, then you</td><td>If there are findings, the company fixes them and sends " +
+      "evidence; you check it and record <b>All Findings Remediated</b>, which goes to MISMO's VP.</td></tr>" +
+      "<tr><td>Mark License and service mark</td><td>MISMO and company</td><td>Once approved, the company is sent the Mark " +
+      "License Agreement, and its service mark as soon as it is signed. Your engagement is done.</td></tr>" +
+      "<tr><td>Your invoice</td><td>You</td><td>The engagement stays visible until your fee is recorded against it.</td></tr>" +
+      "</tbody></table>";
+  }
+  function emortgageHelp() {
+    if (!helpFor(EMORTGAGE)) return "";
+    return "" +
+      "<h3>eMortgage (RON, eClosing, eVault): The Order a Certification Runs In</h3>" +
       "<table tabindex=\"0\" aria-label=\"Steps in an engagement\"><thead><tr><th>Step</th><th>Who Moves</th><th>What Happens</th></tr></thead><tbody>" +
       "<tr><td>Application</td><td>Company</td><td>The company applies and signs the " +
       "application agreement. One application can request several products; each becomes its " +
@@ -2506,7 +2553,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       "<tr><td>Scoring</td><td>You</td><td>You work through the script question by question " +
       "and record an outcome for each.</td></tr>" +
       "<tr><td>Preliminary results</td><td>You</td><td>You submit what you found to MISMO.</td></tr>" +
-      "<tr><td>MISMO's decision</td><td>MISMO</td><td>MISMO's Product Manager approves the " +
+      "<tr><td>MISMO's decision</td><td>MISMO</td><td>MISMO's VP approves the " +
       "result or opens a question back to you. Findings are never shown to the company before " +
       "that approval.</td></tr>" +
       "<tr><td>Remediation</td><td>Company, then you</td><td>If there are findings, the company " +
@@ -2536,10 +2583,57 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       "reopens and it is asked to pick again.</li>" +
       "</ul>" +
 
+      "<h3>Reading the Questionnaire</h3>" +
+      "<p>Inside an engagement, <b>Questionnaire</b> holds the company's own answers, grouped " +
+      "the way the company filled them in. Each section opens on its own so you can read one " +
+      "part at a time. An unanswered question shows as <i>No answer given</i> rather than being " +
+      "left out, because a question the company skipped is worth seeing.</p>" +
+      "<p><b>Earlier Certifications</b> shows every cycle of the certification, the initial first. " +
+      "Pick one to see when it was certified and its documents, so you can judge this renewal against the last one.</p>" +
+
+      "";
+  }
+  function paneHelp() {
+    return '<h2 class="as-h2">Help</h2>' +
+      '<p class="as-lede">How a MISMO certification runs from your side of it, and how to do each part of it in this ' +
+      "portal. This is the system and the process, not the assessment method.</p>" +
+      '<div class="as-help">' +
+
+      "<h3>What This Portal Is</h3>" +
+      "<p>Your firm's own engagements, the material to assess them against, your schedule, and the place to record " +
+      "each step and what you find. Everything here is for your firm only.</p>" +
+      "<p>The browser's <b>Back</b> button goes to the last page you were on and closes an open panel first; it never " +
+      "undoes a change.</p>" +
+      "<p>Now and then a save has to wait a few minutes. A line at the foot of the screen says your change will save in a " +
+      "few minutes. Keep the page open: the change is kept and saves by itself.</p>" +
+      "<p>MISMO administrators can see a firm's screen through <b>View As</b>: a firm from this portal's own menu, or a " +
+      "person from View As on the MISMO sign-in (the name in the top corner of any MISMO tool). Both are read-only: " +
+      "a bar along the top says so, and nothing pressed while it is on saves or uploads anything.</p>" +
+
+      "<h3>The Tabs</h3>" +
+      "<ul>" +
+      "<li><b>Overview</b> - what needs you now, what is booked next, and where each of your engagements stands.</li>" +
+      "<li><b>Engagements</b> - every engagement A to Z, grouped into With You, In Your Queue and Coming to You. The bar " +
+      "on each row is how far along the journey it is; amber means the next move is yours.</li>" +
+      "<li><b>Your Schedule</b> - booked sessions, and the weekly times companies can book with you (AI Governance does not use it).</li>" +
+      "<li><b>Findings</b> - everything your firm has recorded, newest first.</li>" +
+      "</ul>" +
+      "<p>Open an engagement and it has its own tabs: <b>Overview</b> (where it stands and your next step), " +
+      "<b>Documents</b> (this renewal's documents with an upload box, then every earlier cycle), <b>Questionnaire</b>, " +
+      "<b>Earlier Certifications</b> and <b>Findings</b>.</p>" +
+
+      "<h3>Documents</h3>" +
+      "<p>Each engagement's documents are kept by cycle: the cycle you are assessing first, then the earlier ones, " +
+      "newest first. Drop files on <b>This Renewal</b> (or use Choose Files) and they go straight into that renewal's " +
+      "folder in MISMO's certification library. Large recordings are fine: anything over 70 MB goes up in parts, with the progress shown, so keep the page open until it says the file is in. There is no need to send anything through Teams.</p>" +
+
+      aigHelp() +
+      productHelp() +
+      emortgageHelp() +
+
       "<h3>Recording Each Step</h3>" +
       "<p>Open an engagement: its <b>Overview</b> tab has <b>Update This Engagement</b>, showing only the steps that " +
-      "are yours from where the engagement stands: the demonstration done, the artifacts arrived, " +
-      "your preliminary result, an answer to MISMO's question, all findings remediated. " +
+      "are yours from where the engagement stands. " +
       "Record the step and MISMO's board moves within half an hour, and whoever is next is told " +
       "automatically. Each step shows <b>Sent to MISMO</b> until it arrives, then <b>On the " +
       "board</b>. If the engagement had already moved on, it shows <b>Not applied</b> and says why.</p>" +
@@ -2551,6 +2645,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       "they are ready and it picks up where it left off. If MISMO put it on hold, email certifications@mismo.org " +
       "when anything changes.</p>" +
 
+      (helpFor(EMORTGAGE.concat(["Product"])) ? "" +
       "<h3>Recording What You Find</h3>" +
       "<p>Open an engagement and use its <b>Findings</b> tab. " +
       "Choose an outcome, write what you looked at and what it showed, and record it. Each " +
@@ -2571,19 +2666,13 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       "whoever assesses this company next year.</td></tr>" +
       "</tbody></table>" +
       '<div class="as-box"><p><b>Nothing you record is shown to the company.</b> Findings go ' +
-      "to MISMO's Product Manager first and reach the company only after MISMO approves the " +
+      "to MISMO's VP first and reach the company only after MISMO approves the " +
       "result.</p></div>" +
       "<p>Item-by-item scoring against the certification script is the next piece of this " +
       "portal. Until it is built, the Findings box is the record, and the Scored column shows " +
       "how far the scoring has got in MISMO's own system.</p>" +
 
-      "<h3>Reading the Questionnaire</h3>" +
-      "<p>Inside an engagement, <b>Questionnaire</b> holds the company's own answers, grouped " +
-      "the way the company filled them in. Each section opens on its own so you can read one " +
-      "part at a time. An unanswered question shows as <i>No answer given</i> rather than being " +
-      "left out, because a question the company skipped is worth seeing.</p>" +
-      "<p><b>Earlier Certifications</b> shows every cycle of the certification, the initial first. " +
-      "Pick one to see when it was certified and its documents, so you can judge this renewal against the last one.</p>" +
+      "" : "") +
 
       "<h3>Signing In</h3>" +
       "<p>Your account is created by MISMO and carries only your firm. A session lasts four " +
@@ -2596,8 +2685,7 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
       "<p>Tell MISMO rather than working around it. This portal reads MISMO's records; it does " +
       "not correct them. Write to <a href=\"mailto:certifications@mismo.org\">MISMO Certifications</a> " +
       "about an engagement that is missing or should not be there, a company or product named " +
-      "wrongly, a fee that is blank or looks wrong, a questionnaire that is empty, a " +
-      "certification script that has not arrived, or a finding that did not save.</p>" +
+      "wrongly, a fee that is blank or looks wrong, or a step or finding that did not save.</p>" +
       "</div>";
   }
 
