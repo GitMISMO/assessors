@@ -1574,12 +1574,12 @@ c57 -33 76 -84 76 -200 0 -116 -19 -167 -76 -200 -32 -19 -52 -20 -294 -20
   var UPLOADS_PATH = "notify/assessment/uploads.json";
   var upBusy = {};
   function cycleName(e) {
-    if (e.kind === "renewal") return "Renewal - " + (e.renewalNumber || "");
+    if (e.kind === "renewal") return e.renewalNumber ? "Renewal - " + e.renewalNumber : "Renewal"; /* CN-611: never a name ending in a space or dash */
     return "Initial";
   }
   function isThisCycle(e, name) {
     var n = String(name || "");
-    if (e.kind === "renewal") { var m = n.match(/renewal\s*-?\s*(\d+)/i); return !!(m && String(+m[1]) === String(e.renewalNumber)); }
+    if (e.kind === "renewal") { var m = n.match(/renewal\s*-?\s*(\d+)/i); if (!e.renewalNumber) return !m && /^\s*renewal[\s-]*$/i.test(n); return !!(m && String(+m[1]) === String(e.renewalNumber)); }
     return /initial/i.test(n) && !/re-?initial/i.test(n);
   }
   function folderOf(e) {
